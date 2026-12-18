@@ -74,12 +74,124 @@
   <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
 
   <style>
+    :root {
+      --bg-primary: #2a101d;
+      --bg-card: #4f1e36;
+      --bg-modal: #331323;
+      --border-soft: rgba(249, 168, 212, 0.22);
+      --text-main: #fdf2f8;
+      --text-muted: #f9a8d4;
+      --accent: #ec4899;
+      --accent-soft: #f472b6;
+      --pill-bg: linear-gradient(135deg, #f472b6 0%, #ec4899 100%);
+      --pill-shadow: rgba(236, 72, 153, 0.42);
+      --dock-bg: rgba(58, 22, 39, 0.82);
+    }
+
+    body[data-theme="lavender"] {
+      --bg-primary: #170d20;
+      --bg-card: #2c1a40;
+      --bg-modal: #211230;
+      --border-soft: rgba(196, 181, 253, 0.24);
+      --text-main: #f5f3ff;
+      --text-muted: #c4b5fd;
+      --accent: #8b5cf6;
+      --accent-soft: #a78bfa;
+      --pill-bg: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%);
+      --pill-shadow: rgba(139, 92, 246, 0.42);
+      --dock-bg: rgba(34, 18, 52, 0.84);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(167, 139, 250, 0.16), transparent 42%),
+        radial-gradient(circle at 85% 75%, rgba(139, 92, 246, 0.14), transparent 48%),
+        linear-gradient(180deg, #170d20 0%, #1d102a 48%, #241436 100%);
+    }
+
+    body[data-theme="sage"] {
+      --bg-primary: #0d1f1b;
+      --bg-card: #1a3830;
+      --bg-modal: #132b25;
+      --border-soft: rgba(110, 231, 183, 0.22);
+      --text-main: #ecfdf5;
+      --text-muted: #a7f3d0;
+      --accent: #10b981;
+      --accent-soft: #34d399;
+      --pill-bg: linear-gradient(135deg, #34d399 0%, #059669 100%);
+      --pill-shadow: rgba(16, 185, 129, 0.38);
+      --dock-bg: rgba(18, 42, 36, 0.84);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(110, 231, 183, 0.12), transparent 42%),
+        radial-gradient(circle at 85% 75%, rgba(52, 211, 153, 0.1), transparent 48%),
+        linear-gradient(180deg, #0d1f1b 0%, #122923 48%, #16332c 100%);
+    }
+
+    body[data-theme="latte"] {
+      --bg-primary: #241712;
+      --bg-card: #3b261e;
+      --bg-modal: #2e1d17;
+      --border-soft: rgba(253, 230, 138, 0.22);
+      --text-main: #fffbeb;
+      --text-muted: #fcd34d;
+      --accent: #d97706;
+      --accent-soft: #f59e0b;
+      --pill-bg: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      --pill-shadow: rgba(217, 119, 6, 0.4);
+      --dock-bg: rgba(46, 29, 23, 0.84);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(251, 191, 36, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 75%, rgba(217, 119, 6, 0.12), transparent 48%),
+        linear-gradient(180deg, #241712 0%, #2e1d17 48%, #38241c 100%);
+    }
+
+    body[data-theme="bw"] {
+      --bg-primary: #0b0b0b;
+      --bg-card: #1a1a1a;
+      --bg-modal: #141414;
+      --border-soft: rgba(255, 255, 255, 0.22);
+      --text-main: #ffffff;
+      --text-muted: #d4d4d4;
+      --accent: #ffffff;
+      --accent-soft: #e5e5e5;
+      --pill-bg: linear-gradient(135deg, #ffffff 0%, #d4d4d4 100%);
+      --pill-shadow: rgba(255, 255, 255, 0.25);
+      --dock-bg: rgba(18, 18, 18, 0.88);
+      background: linear-gradient(180deg, #0b0b0b 0%, #121212 50%, #181818 100%);
+    }
+
+    body[data-theme="bw"] .pill-active {
+      color: #0b0b0b !important;
+    }
+
+    body[data-theme="bw"] .wooden-shelf {
+      background: linear-gradient(180deg, #e5e5e5 0%, #b3b3b3 40%, #666666 85%, #333333 100%);
+    }
+
+    /* Supporting UI dynamically follows active theme variables */
+    .pill-active {
+      background: var(--pill-bg) !important;
+      box-shadow: 0 4px 16px var(--pill-shadow) !important;
+    }
+
+    .frosted-dock {
+      background: var(--dock-bg) !important;
+      border-color: var(--border-soft) !important;
+    }
+
+    .theme-card {
+      background-color: var(--bg-card) !important;
+      border-color: var(--border-soft) !important;
+    }
+
+    .theme-modal {
+      background-color: var(--bg-modal) !important;
+      border-color: var(--border-soft) !important;
+    }
+
     body {
       background:
         radial-gradient(circle at 18% 12%, rgba(244, 114, 182, 0.14), transparent 42%),
         radial-gradient(circle at 85% 75%, rgba(236, 72, 153, 0.12), transparent 48%),
         linear-gradient(180deg, #2a101d 0%, #341323 48%, #3d1629 100%);
-      color: #fdf2f8;
+      color: var(--text-main);
       min-height: 100vh;
       font-family: 'Quicksand', system-ui, sans-serif;
       overflow-x: hidden;
@@ -163,6 +275,26 @@
       filter: drop-shadow(0 0 18px rgba(255, 179, 71, 0.55));
     }
 
+    /* App Color Themes */
+    body[data-theme="lavender"] {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(167, 139, 250, 0.16), transparent 42%),
+        radial-gradient(circle at 85% 75%, rgba(139, 92, 246, 0.14), transparent 48%),
+        linear-gradient(180deg, #170d20 0%, #1d102a 48%, #241436 100%);
+    }
+    body[data-theme="sage"] {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(110, 231, 183, 0.12), transparent 42%),
+        radial-gradient(circle at 85% 75%, rgba(52, 211, 153, 0.1), transparent 48%),
+        linear-gradient(180deg, #0d1f1b 0%, #122923 48%, #16332c 100%);
+    }
+    body[data-theme="latte"] {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(251, 191, 36, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 75%, rgba(217, 119, 6, 0.12), transparent 48%),
+        linear-gradient(180deg, #241712 0%, #2e1d17 48%, #38241c 100%);
+    }
+
     /* Custom Scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
@@ -195,15 +327,41 @@
       JOURNAL: 'my_library_v2_journal',
       PROMPTS: 'my_library_v2_prompts',
       HISTORY: 'my_library_v2_history',
+      THEME: 'my_library_v2_theme',
+      GOAL_MINUTES: 'my_library_v2_goal_minutes',
+      READING_LOGS: 'my_library_v2_reading_logs',
     };
 
     const DEFAULT_TAGS = [
       '🏖️ Beach reads',
-      '✍️ Arc',
       '✨ Fantasy',
-      '🌙 Cozy',
       '🔪 Mystery',
       '📚 Classics',
+      '🌙 Cozy',
+    ];
+
+    const APP_THEMES = [
+      { id: 'pink', label: 'Velvet Pink', swatch: '#ec4899' },
+      { id: 'lavender', label: 'Lavender Night', swatch: '#a855f7' },
+      { id: 'sage', label: 'Sage Forest', swatch: '#34d399' },
+      { id: 'latte', label: 'Rose Latte', swatch: '#d97706' },
+      { id: 'bw', label: 'Classic B&W', swatch: '#ffffff' },
+    ];
+    // Simple, crisp reading prompts paired with Open Library subjects
+    const SIMPLE_PROMPTS = [
+      { slug: 'science_fiction', label: 'A book set in the near future', tag: '✨ Fantasy' },
+      { slug: 'horror', label: 'A horror book', tag: '🔪 Mystery' },
+      { slug: 'mystery', label: 'A mystery with a twist ending', tag: '🔪 Mystery' },
+      { slug: 'fantasy', label: 'A book with magic or mythical creatures', tag: '✨ Fantasy' },
+      { slug: 'romance', label: 'A slow-burn romance', tag: '🏖️ Beach reads' },
+      { slug: 'historical_fiction', label: 'A book set in a different century', tag: '📚 Classics' },
+      { slug: 'classic_literature', label: 'A classic you have never read', tag: '📚 Classics' },
+      { slug: 'biography', label: 'A biography or memoir', tag: '🌙 Cozy' },
+      { slug: 'poetry', label: 'A book of poetry', tag: '🌙 Cozy' },
+      { slug: 'thriller', label: 'A book by a debut author', tag: '🔪 Mystery' },
+      { slug: 'travel', label: 'A book set in a country you want to visit', tag: '🏖️ Beach reads' },
+      { slug: 'short_stories', label: 'A collection of short stories', tag: '🌙 Cozy' },
+      { slug: 'folklore', label: 'A retelling of a myth or fairy tale', tag: '✨ Fantasy' },
     ];
 
     const FALLBACK_COLORS = [
@@ -267,52 +425,32 @@
     function ReaderAvatarMascot() {
       return (
         <svg
-          width="66"
-          height="66"
+          width="68"
+          height="68"
           viewBox="0 0 100 100"
-          fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="drop-shadow-[0_6px_16px_rgba(244,114,182,0.45)] flex-shrink-0"
+          style={{ display: 'block', flexShrink: 0 }}
           aria-label="Cozy Reader Avatar peeking behind an open book"
         >
-          <circle cx="50" cy="48" r="44" fill="rgba(249, 168, 212, 0.14)" stroke="rgba(249, 168, 212, 0.3)" strokeWidth="1.5" />
-          <path d="M18 68 C18 36 32 14 50 14 C68 14 82 36 82 68 L82 88 L18 88 Z" fill="#f9a8d4" />
-          <path d="M22 68 C22 40 34 19 50 19 C66 19 78 40 78 68 L78 88 L22 88 Z" fill="#fce7f3" />
-          <path d="M35 66 Q50 74 65 66" stroke="#f472b6" strokeWidth="2.5" fill="none" />
-          <path d="M27 42 C27 25 38 20 50 20 C62 20 73 25 73 42 C73 35 65 29 50 29 C35 29 27 35 27 42 Z" fill="#2b1610" />
-          <circle cx="34" cy="27" r="5.5" fill="#2b1610" />
-          <circle cx="44" cy="24" r="5.5" fill="#2b1610" />
-          <circle cx="56" cy="24" r="5.5" fill="#2b1610" />
-          <circle cx="66" cy="27" r="5.5" fill="#2b1610" />
-          <ellipse cx="50" cy="46" rx="20" ry="20" fill="#8d5524" />
-          <ellipse cx="50" cy="34" rx="10" ry="3.5" fill="rgba(255, 224, 194, 0.14)" />
-          <ellipse cx="36" cy="51" rx="4.2" ry="2.4" fill="rgba(244, 114, 182, 0.38)" />
-          <ellipse cx="64" cy="51" rx="4.2" ry="2.4" fill="rgba(244, 114, 182, 0.38)" />
-          <path d="M34 36 Q40 33.5 45 36" stroke="#2b1610" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-          <path d="M55 36 Q60 33.5 66 36" stroke="#2b1610" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-          <circle cx="40" cy="44" r="3.4" fill="#1e0f0a" />
-          <circle cx="60" cy="44" r="3.4" fill="#1e0f0a" />
-          <circle cx="41.2" cy="42.7" r="1.2" fill="#ffffff" />
-          <circle cx="61.2" cy="42.7" r="1.2" fill="#ffffff" />
-          <circle cx="40" cy="44" r="10.2" fill="rgba(253, 242, 248, 0.12)" stroke="#fdf2f8" strokeWidth="2.6" />
-          <circle cx="60" cy="44" r="10.2" fill="rgba(253, 242, 248, 0.12)" stroke="#fdf2f8" strokeWidth="2.6" />
-          <path d="M50.2 44 H49.8" stroke="#fdf2f8" strokeWidth="2.6" strokeLinecap="round" />
-          <line x1="29.8" y1="43" x2="26" y2="41" stroke="#fdf2f8" strokeWidth="2.2" strokeLinecap="round" />
-          <line x1="70.2" y1="43" x2="74" y2="41" stroke="#fdf2f8" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M34 39 L37 37" stroke="rgba(255,255,255,0.65)" strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M54 39 L57 37" stroke="rgba(255,255,255,0.65)" strokeWidth="1.6" strokeLinecap="round" />
-          <ellipse cx="22" cy="68" rx="6" ry="7.5" fill="#8d5524" />
-          <ellipse cx="78" cy="68" rx="6" ry="7.5" fill="#8d5524" />
-          <path d="M16 58 Q34 50 50 56 Q66 50 84 58 L84 88 Q66 80 50 86 Q34 80 16 88 Z" fill="#ec4899" />
-          <path d="M19 60 Q34 53 49 58 L49 83 Q34 78 19 85 Z" fill="#db2777" />
-          <path d="M81 60 Q66 53 51 58 L51 83 Q66 78 81 85 Z" fill="#f472b6" />
-          <rect x="48.5" y="55" width="3" height="32" rx="1.5" fill="#9d174d" />
-          <path
-            d="M66 67 C66 65.2 68.5 65.2 68.5 67 C68.5 65.2 71 65.2 71 67 C71 69.2 68.5 70.8 68.5 70.8 C68.5 70.8 66 69.2 66 67 Z"
-            fill="#fdf2f8"
-            opacity="0.85"
-          />
-          <path d="M18 57 Q34 49 50 55 Q66 49 82 57" stroke="#fdf2f8" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          <circle cx="50" cy="50" r="46" fill="#4f1e36" stroke="#f9a8d4" strokeWidth="2.5" />
+          <path d="M22 86 C22 52 78 52 78 86 Z" fill="#f9a8d4" />
+          <circle cx="50" cy="39" r="22" fill="#2b1610" />
+          <circle cx="34" cy="27" r="6" fill="#2b1610" />
+          <circle cx="44" cy="23" r="6" fill="#2b1610" />
+          <circle cx="56" cy="23" r="6" fill="#2b1610" />
+          <circle cx="66" cy="27" r="6" fill="#2b1610" />
+          <circle cx="50" cy="45" r="19" fill="#8d5524" />
+          <circle cx="36" cy="50" r="3.5" fill="#f472b6" opacity="0.45" />
+          <circle cx="64" cy="50" r="3.5" fill="#f472b6" opacity="0.45" />
+          <circle cx="41" cy="44" r="3" fill="#1e0f0a" />
+          <circle cx="59" cy="44" r="3" fill="#1e0f0a" />
+          <circle cx="41" cy="44" r="9.5" fill="none" stroke="#fdf2f8" strokeWidth="2.8" />
+          <circle cx="59" cy="44" r="9.5" fill="none" stroke="#fdf2f8" strokeWidth="2.8" />
+          <line x1="50.5" y1="44" x2="49.5" y2="44" stroke="#fdf2f8" strokeWidth="2.8" />
+          <circle cx="22" cy="67" r="5.5" fill="#8d5524" />
+          <circle cx="78" cy="67" r="5.5" fill="#8d5524" />
+          <path d="M16 58 Q50 48 84 58 L84 86 Q50 76 16 86 Z" fill="#ec4899" />
+          <line x1="50" y1="53" x2="50" y2="81" stroke="#9d174d" strokeWidth="3" />
         </svg>
       );
     }
@@ -479,7 +617,50 @@
       const [activityHistory, setActivityHistory] = useState(() =>
         readStorage(STORAGE_KEYS.HISTORY, [])
       );
+      const [theme, setTheme] = useState(() => {
+        try {
+          return localStorage.getItem(STORAGE_KEYS.THEME) || 'pink';
+        } catch {
+          return 'pink';
+        }
+      });
 
+      // UI & Navigation State
+      const [activeTab, setActiveTab] = useState('library');
+      const [statusFilter, setStatusFilter] = useState('all');
+      const [activeTagFilter, setActiveTagFilter] = useState('');
+      const [showAddTagInput, setShowAddTagInput] = useState(false);
+      const [newTagInput, setNewTagInput] = useState('');
+      const [selectedBook, setSelectedBook] = useState(null);
+      const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+      const [toast, setToast] = useState('');
+
+      // Built-In Reading Timer State (Book Detail Modal)
+      const [timerSeconds, setTimerSeconds] = useState(0);
+      const [isTimerRunning, setIsTimerRunning] = useState(false);
+
+      // EPUB Reader State & Refs
+      const [activeEpubBook, setActiveEpubBook] = useState(null);
+      const [epubTargetBookId, setEpubTargetBookId] = useState(null);
+      const [epubFontSize, setEpubFontSize] = useState(110);
+      const epubViewerRef = useRef(null);
+      const epubRenditionRef = useRef(null);
+      const epubFileInputRef = useRef(null);
+      const epubTouchStartX = useRef(null);
+
+      // Apply Active Color Theme to <body>
+      useEffect(() => {
+        if (theme === 'pink') {
+          document.body.removeAttribute('data-theme');
+        } else {
+          document.body.setAttribute('data-theme', theme);
+        }
+        try {
+          localStorage.setItem(STORAGE_KEYS.THEME, theme);
+        } catch {}
+      }, [theme]);
+
+      // Persist Library Data to localStorage
       useEffect(() => {
         try {
           localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(books));
@@ -510,34 +691,112 @@
         } catch {}
       }, [activityHistory]);
 
-      // UI State
-      const [activeTab, setActiveTab] = useState('library');
-      const [statusFilter, setStatusFilter] = useState('all');
-      const [activeTagFilter, setActiveTagFilter] = useState('');
-      const [showAddTagInput, setShowAddTagInput] = useState(false);
-      const [newTagInput, setNewTagInput] = useState('');
-      const [toast, setToast] = useState('');
-      const [confirmClear, setConfirmClear] = useState(false);
+      // Book Detail Reading Timer Tick
+      useEffect(() => {
+        if (!isTimerRunning) return;
+        const id = setInterval(() => setTimerSeconds((s) => s + 1), 1000);
+        return () => clearInterval(id);
+      }, [isTimerRunning]);
 
-      // Modals
-      const [selectedBook, setSelectedBook] = useState(null);
-      const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+      const formatTimer = (secs) => {
+        const m = Math.floor(secs / 60);
+        const s = secs % 60;
+        const h = Math.floor(m / 60);
+        if (h > 0) {
+          return `${h}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      };
 
-      // EPUB Reader State
-      const [activeEpubBook, setActiveEpubBook] = useState(null);
-      const [epubFontSize, setEpubFontSize] = useState(110);
-      const epubViewerRef = useRef(null);
-      const epubRenditionRef = useRef(null);
-      const epubFileInputRef = useRef(null);
-      const [epubTargetBookId, setEpubTargetBookId] = useState(null);
+      // Daily Reading Goal & Calendar Reading Logs
+      const [dailyGoalMinutes, setDailyGoalMinutes] = useState(() => {
+        try {
+          return Number(localStorage.getItem(STORAGE_KEYS.GOAL_MINUTES)) || 180;
+        } catch {
+          return 180;
+        }
+      });
+      const [readingLogs, setReadingLogs] = useState(() =>
+        readStorage(STORAGE_KEYS.READING_LOGS, [])
+      );
+      const [goalTimerSeconds, setGoalTimerSeconds] = useState(0);
+      const [isGoalTimerRunning, setIsGoalTimerRunning] = useState(false);
+      const [selectedCalendarDate, setSelectedCalendarDate] = useState(() =>
+        new Date().toISOString().split('T')[0]
+      );
+      const [calendarMonth, setCalendarMonth] = useState(() => {
+        const d = new Date();
+        return { year: d.getFullYear(), month: d.getMonth() };
+      });
 
-      // IndexedDB helper for storing large EPUB files locally in the browser
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEYS.GOAL_MINUTES, String(dailyGoalMinutes));
+        } catch {}
+      }, [dailyGoalMinutes]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEYS.READING_LOGS, JSON.stringify(readingLogs));
+        } catch {}
+      }, [readingLogs]);
+
+      useEffect(() => {
+        if (!isGoalTimerRunning) return;
+        const id = setInterval(() => {
+          setGoalTimerSeconds((s) => s + 1);
+        }, 1000);
+        return () => clearInterval(id);
+      }, [isGoalTimerRunning]);
+
+      const todayIso = new Date().toISOString().split('T')[0];
+      const todayMinutesRead = useMemo(
+        () =>
+          readingLogs
+            .filter((l) => l.date === todayIso)
+            .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0),
+        [readingLogs, todayIso]
+      );
+      const liveMinutesToday = todayMinutesRead + goalTimerSeconds / 60;
+      const goalProgressPct = Math.min(
+        100,
+        Math.round((liveMinutesToday / Math.max(1, dailyGoalMinutes)) * 100)
+      );
+
+      const logReadingSession = (minutes, bookTitle = 'Daily reading session') => {
+        const entry = {
+          id: `log-${Date.now()}`,
+          date: todayIso,
+          minutes: Math.max(1, Math.round(minutes)),
+          bookTitle,
+        };
+        setReadingLogs((prev) => [entry, ...prev]);
+        logActivity(`Read “${bookTitle}” for ${entry.minutes} min`);
+        showToast(`Logged ${entry.minutes} min for today!`);
+      };
+
+      const calendarCells = useMemo(() => {
+        const { year, month } = calendarMonth;
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const cells = [];
+        for (let i = 0; i < firstDay; i++) cells.push(null);
+        for (let d = 1; d <= daysInMonth; d++) {
+          const mm = String(month + 1).padStart(2, '0');
+          const dd = String(d).padStart(2, '0');
+          cells.push(`${year}-${mm}-${dd}`);
+        }
+        return cells;
+      }, [calendarMonth]);
+
+      // IndexedDB helper for storing DRM-free EPUB files locally
       const openEpubDB = () =>
         new Promise((resolve, reject) => {
-          const req = indexedDB.open('MyLibraryEpubDB', 1);
-          req.onupgradeneeded = () => {
-            if (!req.result.objectStoreNames.contains('epubs')) {
-              req.result.createObjectStore('epubs');
+          const req = indexedDB.open('MyLibraryEpubsDB', 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('epubs')) {
+              db.createObjectStore('epubs');
             }
           };
           req.onsuccess = () => resolve(req.result);
@@ -789,13 +1048,13 @@
       }, [journalEntries, journalBookFilter, journalSearch, books]);
 
       // Dual Live Search: Google Books + Open Library
-      const handleSearchBooks = async (e) => {
-        e.preventDefault();
-        const q = searchQuery.trim();
-        if (!q) return;
+      const runLiveSearch = async (query) => {
+        const q = (query || '').trim();
+        if (q.length < 2) {
+          setSearchResults([]);
+          return;
+        }
         setIsSearching(true);
-        setSearchResults([]);
-
         try {
           const [gbRes, olRes] = await Promise.allSettled([
             fetch(
@@ -809,7 +1068,6 @@
           const combined = [];
           const seen = new Set();
 
-          // 1. Google Books first (great for newer & upcoming releases)
           if (gbRes.status === 'fulfilled' && Array.isArray(gbRes.value?.items)) {
             gbRes.value.items.forEach((item) => {
               const info = item.volumeInfo || {};
@@ -835,7 +1093,6 @@
             });
           }
 
-          // 2. Open Library as backup & broader catalog
           if (olRes.status === 'fulfilled' && Array.isArray(olRes.value?.docs)) {
             olRes.value.docs.forEach((doc) => {
               const title = doc.title || '';
@@ -861,14 +1118,25 @@
           }
 
           setSearchResults(combined);
-          if (combined.length === 0) {
-            showToast('No results found — try adding manually below');
-          }
         } catch {
           showToast('Could not reach book search right now');
         } finally {
           setIsSearching(false);
         }
+      };
+
+      // Auto-search as you type (400ms debounce)
+      useEffect(() => {
+        if (!isAddModalOpen) return;
+        const timer = setTimeout(() => {
+          runLiveSearch(searchQuery);
+        }, 400);
+        return () => clearTimeout(timer);
+      }, [searchQuery, isAddModalOpen]);
+
+      const handleSearchBooks = (e) => {
+        e.preventDefault();
+        runLiveSearch(searchQuery);
       };
 
       const handleSelectSearchResult = async (result) => {
@@ -888,25 +1156,25 @@
 
         const newBook = {
           id: `book-${Date.now()}`,
-          title: result.title || 'Untitled',
-          author: result.author || 'Unknown Author',
+          title: result.title,
+          author: result.author,
           year: result.year || '',
           coverUrl: result.coverUrl || '',
           genre: result.genre || 'General',
-          summary: summary || `Added via ${result.source} live search.`,
-          totalPages: result.pages || 320,
+          summary: summary || 'Added from live book search.',
+          totalPages: Number(result.pages) || 320,
           currentPage: 0,
-          status: manualStatus,
+          status: 'up-next',
           tags: [],
           accentColor: FALLBACK_COLORS[books.length % FALLBACK_COLORS.length],
         };
 
         setBooks((prev) => [newBook, ...prev]);
-        logActivity(`Added “${newBook.title}” by ${newBook.author} (${result.source})`);
-        showToast(`Added “${newBook.title}” to your shelf`);
-        setIsAddModalOpen(false);
+        logActivity(`Added “${newBook.title}” to shelf`);
+        showToast(`Added “${newBook.title}” to Up Next`);
         setSearchQuery('');
         setSearchResults([]);
+        setIsAddModalOpen(false);
       };
 
       const handleCoverFileUpload = (e) => {
@@ -923,45 +1191,87 @@
       const handleManualAddBook = (e) => {
         e.preventDefault();
         if (!manualTitle.trim()) return;
-        const total = Math.max(1, Number(manualPages) || 300);
         const newBook = {
           id: `book-${Date.now()}`,
           title: manualTitle.trim(),
           author: manualAuthor.trim() || 'Unknown Author',
-          coverUrl: manualCoverPreview || manualCoverUrl.trim() || '',
-          genre: 'Personal Shelf',
-          summary: manualSummary.trim() || 'Added manually to your shelf.',
-          totalPages: total,
-          currentPage: manualStatus === 'finished' ? total : 0,
+          coverUrl: manualCoverPreview || manualCoverUrl.trim(),
+          genre: 'Custom',
+          summary: manualSummary.trim() || 'Added manually to your library.',
+          totalPages: Math.max(1, Number(manualPages) || 300),
+          currentPage: manualStatus === 'finished' ? Math.max(1, Number(manualPages) || 300) : 0,
           status: manualStatus,
           tags: [],
           accentColor: FALLBACK_COLORS[books.length % FALLBACK_COLORS.length],
         };
         setBooks((prev) => [newBook, ...prev]);
-        logActivity(`Added “${newBook.title}” manually`);
-        showToast(`Added “${newBook.title}”`);
+        logActivity(`Manually added “${newBook.title}”`);
+        showToast(`Added “${newBook.title}” to your shelf`);
         setManualTitle('');
         setManualAuthor('');
+        setManualPages('300');
         setManualSummary('');
+        setManualStatus('up-next');
         setManualCoverUrl('');
         setManualCoverPreview('');
         setIsAddModalOpen(false);
       };
 
-      // Live Random Prompt Generator
+      // Live Random Prompt Generator (Simple prompts, strictly 2000+ unless classic)
       const generateRandomPrompt = async () => {
         setIsShufflingPrompt(true);
         try {
-          const subject = SUBJECT_POOL[Math.floor(Math.random() * SUBJECT_POOL.length)];
-          const vibe = PROMPT_VIBES[Math.floor(Math.random() * PROMPT_VIBES.length)];
-          const offset = Math.floor(Math.random() * 40);
-          const res = await fetch(
-            `https://openlibrary.org/subjects/${subject.slug}.json?limit=20&offset=${offset}`
-          );
-          const data = await res.json();
-          const works = (data.works || []).filter((w) => w.title);
-          if (works.length === 0) throw new Error('No works found');
-          const pick = works[Math.floor(Math.random() * works.length)];
+          const pickPrompt = SIMPLE_PROMPTS[Math.floor(Math.random() * SIMPLE_PROMPTS.length)];
+          const isClassicPrompt = pickPrompt.slug === 'classic_literature';
+
+          let pick = null;
+
+          if (isClassicPrompt) {
+            const offset = Math.floor(Math.random() * 40);
+            const res = await fetch(
+              `https://openlibrary.org/subjects/${pickPrompt.slug}.json?limit=50&offset=${offset}`
+            );
+            const data = await res.json();
+            const works = (data.works || []).filter((w) => w.title);
+            if (works.length > 0) {
+              const chosen = works[Math.floor(Math.random() * works.length)];
+              pick = {
+                key: chosen.key,
+                title: chosen.title,
+                author: chosen.authors?.[0]?.name || 'Unknown Author',
+                year: chosen.first_publish_year || '',
+                coverId: chosen.cover_id || '',
+              };
+            }
+          } else {
+            // Strictly filter for books first published from 2000 onward
+            const randomPage = Math.floor(Math.random() * 5) + 1;
+            const searchQuery = encodeURIComponent(
+              `subject:${pickPrompt.slug.replace(/_/g, ' ')} first_publish_year:[2000 TO 2026]`
+            );
+            const res = await fetch(
+              `https://openlibrary.org/search.json?q=${searchQuery}&limit=40&page=${randomPage}`
+            );
+            const data = await res.json();
+            const modernDocs = (data.docs || []).filter(
+              (d) =>
+                d.title &&
+                d.first_publish_year &&
+                Number(d.first_publish_year) >= 2000
+            );
+            if (modernDocs.length > 0) {
+              const chosen = modernDocs[Math.floor(Math.random() * modernDocs.length)];
+              pick = {
+                key: chosen.key,
+                title: chosen.title,
+                author: chosen.author_name?.[0] || 'Unknown Author',
+                year: chosen.first_publish_year,
+                coverId: chosen.cover_i || '',
+              };
+            }
+          }
+
+          if (!pick) throw new Error('No matching works found');
 
           let summary = 'Live book recommendation fetched from Open Library.';
           if (pick.key) {
@@ -978,29 +1288,29 @@
 
           const promptObj = {
             id: `prompt-${Date.now()}`,
-            text: `${subject.opener} ${subject.label.toLowerCase()} — ${vibe}.`,
+            text: pickPrompt.label,
             date: new Date().toLocaleDateString(),
             completed: false,
             rec: {
               id: `rec-${Date.now()}`,
               title: pick.title,
-              author: pick.authors?.[0]?.name || 'Unknown Author',
-              year: pick.first_publish_year || '',
-              coverUrl: pick.cover_id
-                ? `https://covers.openlibrary.org/b/id/${pick.cover_id}-L.jpg`
+              author: pick.author,
+              year: pick.year,
+              coverUrl: pick.coverId
+                ? `https://covers.openlibrary.org/b/id/${pick.coverId}-L.jpg`
                 : '',
-              genre: subject.label,
+              genre: pickPrompt.label,
               summary,
-              whyItFits: `Matches the ${subject.label} theme for tonight's prompt.`,
+              whyItFits: `Suggested for: “${pickPrompt.label}”`,
               totalPages: 320,
               accentColor: FALLBACK_COLORS[Math.floor(Math.random() * FALLBACK_COLORS.length)],
-              tags: [subject.tag],
+              tags: [pickPrompt.tag],
             },
           };
 
           setCurrentPrompt(promptObj);
           setPromptHistory((prev) => [promptObj, ...prev]);
-          logActivity(`Drew random prompt paired with “${pick.title}”`);
+          logActivity(`Drew prompt “${pickPrompt.label}” → “${pick.title}”`);
         } catch {
           showToast('Could not fetch a live recommendation right now');
         } finally {
@@ -1481,131 +1791,283 @@
                 ].map((s) => (
                   <div
                     key={s.label}
-                    className="bg-[#4f1e36]/85 border border-[#f9a8d4]/15 rounded-2xl p-4 text-center"
+                    className="theme-card border rounded-2xl p-4 text-center"
                   >
                     <p className={`text-2xl font-extrabold ${s.color}`}>{s.value}</p>
-                    <p className="text-[11px] text-[#f9a8d4]/80 font-semibold mt-0.5">{s.label}</p>
+                    <p className="text-[11px] opacity-80 font-semibold mt-0.5">{s.label}</p>
                   </div>
                 ))}
               </div>
 
-              <form
-                onSubmit={handleAddJournalEntry}
-                className="bg-[#4f1e36]/90 border border-[#f9a8d4]/20 rounded-3xl p-5 space-y-3.5"
-              >
-                <h2 className="text-base font-bold text-white flex items-center gap-2">
-                  <Icon name="Feather" size={16} className="text-[#f472b6]" />
-                  <span>Write a Reading Reflection</span>
-                </h2>
+              {/* Daily Reading Goal & Timer */}
+              <div className="theme-card border rounded-3xl p-5 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-white">Daily Reading Goal</h2>
+                    <p className="text-xs opacity-75">
+                      {Math.round(liveMinutesToday)} / {dailyGoalMinutes} min today ({goalProgressPct}%)
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <input
+                      type="number"
+                      min={15}
+                      step={15}
+                      value={dailyGoalMinutes}
+                      onChange={(e) => setDailyGoalMinutes(Math.max(15, Number(e.target.value) || 60))}
+                      className="w-16 bg-black/30 border border-white/20 rounded-xl px-2 py-1 text-center text-white"
+                    />
+                    <span className="opacity-75">min/day</span>
+                  </div>
+                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <select
-                    value={journalForm.bookId || books[0]?.id || ''}
-                    onChange={(e) => setJournalForm((f) => ({ ...f, bookId: e.target.value }))}
-                    className="sm:col-span-2 bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#f472b6]"
-                  >
-                    {books.length === 0 && <option value="">General Reading Note</option>}
-                    {books.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.title} — {b.author}
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    type="date"
-                    value={journalForm.date}
-                    onChange={(e) => setJournalForm((f) => ({ ...f, date: e.target.value }))}
-                    className="bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                <div className="w-full h-3 rounded-full bg-black/30 overflow-hidden">
+                  <div
+                    className="h-full rounded-full pill-active transition-all duration-300"
+                    style={{ width: `${goalProgressPct}%` }}
                   />
                 </div>
 
-                <textarea
-                  rows={2}
-                  value={journalForm.quote}
-                  onChange={(e) => setJournalForm((f) => ({ ...f, quote: e.target.value }))}
-                  placeholder="Optional favorite quote or passage..."
-                  className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs font-serif italic text-white placeholder-[#f9a8d4]/50 focus:outline-none focus:border-[#f472b6]"
-                />
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest opacity-70 font-bold">
+                      Session Timer
+                    </p>
+                    <p className="font-mono text-2xl font-bold text-white">
+                      {formatTimer(goalTimerSeconds)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsGoalTimerRunning((r) => !r)}
+                      className="px-4 py-2 rounded-full pill-active text-xs font-bold text-white cursor-pointer"
+                    >
+                      {isGoalTimerRunning ? 'Pause' : 'Start Timer'}
+                    </button>
+                    {goalTimerSeconds > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsGoalTimerRunning(false);
+                          logReadingSession(Math.max(1, Math.round(goalTimerSeconds / 60)));
+                          setGoalTimerSeconds(0);
+                        }}
+                        className="px-3.5 py-2 rounded-full bg-white/15 text-xs font-bold text-white cursor-pointer"
+                      >
+                        Log
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
 
-                <textarea
-                  rows={3}
-                  required
-                  value={journalForm.reflection}
-                  onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))}
-                  placeholder="What stayed with you from today's reading?"
-                  className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white placeholder-[#f9a8d4]/50 focus:outline-none focus:border-[#f472b6]"
-                />
+              {/* Interactive Reading Calendar */}
+              <div className="theme-card border rounded-3xl p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold text-white">
+                    {new Date(calendarMonth.year, calendarMonth.month).toLocaleString('default', {
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </h2>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCalendarMonth((m) =>
+                          m.month === 0 ? { year: m.year - 1, month: 11 } : { ...m, month: m.month - 1 }
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-full bg-white/10 text-xs text-white cursor-pointer"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCalendarMonth((m) =>
+                          m.month === 11 ? { year: m.year + 1, month: 0 } : { ...m, month: m.month + 1 }
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-full bg-white/10 text-xs text-white cursor-pointer"
+                    >
+                      ›
+                    </button>
+                  </div>
+                </div>
 
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl pill-active text-white text-sm font-bold cursor-pointer"
-                >
-                  Save Entry
-                </button>
-              </form>
+                <div className="grid grid-cols-7 gap-1 text-center text-[10px] opacity-65 font-bold">
+                  {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
+                    <div key={d}>{d}</div>
+                  ))}
+                </div>
 
-              <div className="space-y-3">
-                <div className="flex gap-2">
+                <div className="grid grid-cols-7 gap-1.5">
+                  {calendarCells.map((iso, i) => {
+                    if (!iso) return <div key={`empty-${i}`} />;
+                    const hasLog = readingLogs.some((l) => l.date === iso);
+                    const hasNote = journalEntries.some((j) => j.date === iso);
+                    const isSelected = selectedCalendarDate === iso;
+                    return (
+                      <button
+                        key={iso}
+                        type="button"
+                        onClick={() => setSelectedCalendarDate(iso)}
+                        className={`h-9 rounded-xl text-xs font-semibold flex flex-col items-center justify-center transition cursor-pointer ${
+                          isSelected
+                            ? 'pill-active text-white'
+                            : hasLog || hasNote
+                            ? 'bg-white/20 text-white'
+                            : 'bg-black/20 opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <span>{Number(iso.slice(8))}</span>
+                        {(hasLog || hasNote) && (
+                          <span className="w-1 h-1 rounded-full bg-current mt-0.5" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Day Summary */}
+                <div className="pt-3 border-t border-white/15 space-y-2">
+                  <p className="text-xs font-bold opacity-85">Activity on {selectedCalendarDate}</p>
+                  {readingLogs.filter((l) => l.date === selectedCalendarDate).length === 0 &&
+                  journalEntries.filter((j) => j.date === selectedCalendarDate).length === 0 ? (
+                    <p className="text-xs opacity-60 italic">No reading sessions or thoughts logged on this day.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {readingLogs
+                        .filter((l) => l.date === selectedCalendarDate)
+                        .map((l) => (
+                          <div key={l.id} className="text-xs bg-black/25 rounded-xl px-3 py-2 flex justify-between">
+                            <span>{l.bookTitle}</span>
+                            <span className="font-bold">{l.minutes} min</span>
+                          </div>
+                        ))}
+                      {journalEntries
+                        .filter((j) => j.date === selectedCalendarDate)
+                        .map((j) => {
+                          const bk = books.find((b) => b.id === j.bookId);
+                          return (
+                            <div key={j.id} className="text-xs bg-black/25 rounded-xl px-3 py-2 space-y-1">
+                              <p className="font-serif font-bold">{bk ? bk.title : 'General Note'}</p>
+                              <p className="opacity-85">{j.reflection}</p>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Log Your Thoughts & Feelings Composer */}
+              <div className="theme-card border rounded-3xl p-5 space-y-4">
+                <h2 className="text-base font-bold text-white">Log Your Thoughts &amp; Feelings</h2>
+                <form onSubmit={handleAddJournalEntry} className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <select
+                      value={journalForm.bookId}
+                      onChange={(e) => setJournalForm((f) => ({ ...f, bookId: e.target.value }))}
+                      className="bg-black/30 border border-white/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    >
+                      <option value="">General Note (no book)</option>
+                      {books.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.title}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="date"
+                      value={journalForm.date}
+                      onChange={(e) => setJournalForm((f) => ({ ...f, date: e.target.value }))}
+                      className="bg-black/30 border border-white/20 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                    />
+                  </div>
                   <input
                     type="text"
-                    value={journalSearch}
-                    onChange={(e) => setJournalSearch(e.target.value)}
-                    placeholder="Search reflections..."
-                    className="flex-1 bg-[#4f1e36]/80 border border-[#f9a8d4]/15 rounded-full px-4 py-2 text-xs text-white placeholder-[#f9a8d4]/60 focus:outline-none"
+                    value={journalForm.quote}
+                    onChange={(e) => setJournalForm((f) => ({ ...f, quote: e.target.value }))}
+                    placeholder="Favorite quote (optional)"
+                    className="w-full bg-black/30 border border-white/20 rounded-xl px-3.5 py-2 text-xs text-white placeholder-white/50 focus:outline-none"
                   />
-                  <select
-                    value={journalBookFilter}
-                    onChange={(e) => setJournalBookFilter(e.target.value)}
-                    className="bg-[#4f1e36]/80 border border-[#f9a8d4]/15 rounded-full px-3 py-2 text-xs text-white"
+                  <textarea
+                    rows={3}
+                    required
+                    value={journalForm.reflection}
+                    onChange={(e) =>
+                      setJournalForm((f) => ({ ...f, reflection: e.target.value }))
+                    }
+                    placeholder="Write your thoughts, feelings, or notes on what you read..."
+                    className="w-full bg-black/30 border border-white/20 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-white/50 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-2xl pill-active text-xs font-bold text-white cursor-pointer"
                   >
-                    <option value="all">All Books</option>
-                    {books.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.title}
-                      </option>
-                    ))}
-                  </select>
+                    Save Reflection
+                  </button>
+                </form>
+              </div>
+
+              {/* Saved Journal Reflections */}
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-white">
+                    Saved Reflections ({filteredJournal.length})
+                  </h2>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={journalSearch}
+                      onChange={(e) => setJournalSearch(e.target.value)}
+                      placeholder="Search notes..."
+                      className="bg-black/30 border border-white/20 rounded-full px-3 py-1 text-xs text-white placeholder-white/50 focus:outline-none"
+                    />
+                    <select
+                      value={journalBookFilter}
+                      onChange={(e) => setJournalBookFilter(e.target.value)}
+                      className="bg-black/30 border border-white/20 rounded-full px-3 py-1 text-xs text-white focus:outline-none"
+                    >
+                      <option value="all">All Books</option>
+                      {books.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 {filteredJournal.length === 0 ? (
-                  <p className="text-center text-xs text-[#f9a8d4]/80 py-8">
-                    No reflections saved yet. Start your commonplace journal above!
+                  <p className="text-xs opacity-65 italic text-center py-4">
+                    No reflections saved yet. Write your first note above!
                   </p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {filteredJournal.map((entry) => {
                       const bk = books.find((b) => b.id === entry.bookId);
                       return (
-                        <article
+                        <div
                           key={entry.id}
-                          className="bg-[#4f1e36]/80 border border-[#f9a8d4]/15 rounded-2xl p-4 space-y-2.5"
+                          className="theme-card border rounded-2xl p-4 space-y-1.5"
                         >
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <h3 className="font-serif font-bold text-white text-base">
-                                {bk ? bk.title : 'General Note'}
-                              </h3>
-                              <p className="text-[11px] text-[#f9a8d4]/80">{entry.date}</p>
-                            </div>
-                            <button
-                              onClick={() =>
-                                setJournalEntries((prev) => prev.filter((x) => x.id !== entry.id))
-                              }
-                              className="text-[#f9a8d4]/70 hover:text-rose-300 p-1 cursor-pointer"
-                            >
-                              <Icon name="Trash2" size={14} />
-                            </button>
+                          <div className="flex items-center justify-between text-[11px] opacity-75">
+                            <span className="font-serif font-bold text-sm text-white">
+                              {bk ? bk.title : 'General Note'}
+                            </span>
+                            <span>{entry.date}</span>
                           </div>
                           {entry.quote && (
-                            <blockquote className="pl-3 border-l-2 border-[#f472b6] font-serif italic text-sm text-[#fce7f3]">
+                            <p className="font-serif italic text-xs opacity-90 border-l-2 border-current pl-2.5">
                               “{entry.quote}”
-                            </blockquote>
+                            </p>
                           )}
-                          <p className="text-xs sm:text-sm text-[#fce7f3]/90 leading-relaxed">
-                            {entry.reflection}
-                          </p>
-                        </article>
+                          <p className="text-xs opacity-90 leading-relaxed">{entry.reflection}</p>
+                        </div>
                       );
                     })}
                   </div>
@@ -1615,7 +2077,7 @@
           )}
 
           {/* =================================================================
-              TAB: MORE (ACTIVITY HISTORY, BACKUP / EXPORT / IMPORT)
+              TAB: MORE (THEMES, BACKUP & BROWSER HISTORY)
              ================================================================= */}
           {activeTab === 'more' && (
             <div
@@ -1624,31 +2086,111 @@
             >
               <header className="flex items-start justify-between">
                 <div>
-                  <h1 className="font-serif text-3xl font-bold text-white">History &amp; Backup</h1>
+                  <h1 className="font-serif text-3xl font-bold text-white">More</h1>
                   <p className="text-sm text-[#f9a8d4] mt-0.5">
-                    All books, prompts, notes &amp; activity saved in your browser
+                    Themes, JSON backup &amp; browser activity history
                   </p>
                 </div>
                 <ReaderAvatarMascot />
               </header>
 
-              <div className="bg-[#4f1e36]/85 border border-[#f9a8d4]/20 rounded-3xl p-5 space-y-3">
-                <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Icon name="History" size={16} className="text-[#f9a8d4]" />
-                  <span>Browser Activity History ({activityHistory.length})</span>
-                </h2>
+              {/* Color Theme Picker */}
+              <div className="theme-card border rounded-3xl p-5 space-y-3">
+                <h2 className="text-base font-bold text-white">Color Theme</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {APP_THEMES.map((t) => {
+                    const active = theme === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setTheme(t.id);
+                          showToast(`Switched to ${t.label}`);
+                        }}
+                        className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border text-xs font-bold transition cursor-pointer ${
+                          active
+                            ? 'pill-active border-white/40 text-white'
+                            : 'bg-black/25 border-white/15 text-[#fce7f3] hover:bg-white/10'
+                        }`}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full border border-white/40 flex-shrink-0"
+                          style={{ backgroundColor: t.swatch }}
+                        />
+                        <span className="truncate">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Backup & Restore */}
+              <div className="theme-card border rounded-3xl p-5 space-y-3">
+                <h2 className="text-base font-bold text-white">Library Backup</h2>
+                <p className="text-xs opacity-80">
+                  Everything is saved privately in this browser. Export a JSON backup anytime to
+                  keep a safe copy.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleExportJson}
+                    className="flex-1 py-2.5 px-4 rounded-2xl pill-active text-xs font-bold text-white cursor-pointer"
+                  >
+                    Export Library as JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex-1 py-2.5 px-4 rounded-2xl bg-black/30 border border-white/20 text-xs font-bold text-white cursor-pointer hover:bg-white/10"
+                  >
+                    Import JSON Backup
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={handleImportJson}
+                    className="hidden"
+                  />
+                </div>
+              </div>
+
+              {/* Browser Activity History */}
+              <div className="theme-card border rounded-3xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold text-white">
+                    Activity History ({activityHistory.length})
+                  </h2>
+                  {activityHistory.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActivityHistory([]);
+                        showToast('Activity history cleared');
+                      }}
+                      className="text-[11px] font-semibold opacity-75 hover:opacity-100 underline cursor-pointer"
+                    >
+                      Clear Log
+                    </button>
+                  )}
+                </div>
                 {activityHistory.length === 0 ? (
-                  <p className="text-xs text-[#f9a8d4]/80 py-4 text-center">
-                    Your activity log is empty. Add a book, draw a prompt, or write a journal note
-                    to start recording history.
+                  <p className="text-xs opacity-65 italic">
+                    No activity recorded yet. Adding books, drawing prompts, and logging sessions
+                    will appear here.
                   </p>
                 ) : (
-                  <div className="max-h-64 overflow-y-auto divide-y divide-white/10 pr-1">
+                  <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
                     {activityHistory.map((item) => (
-                      <div key={item.id} className="py-2.5 flex items-start justify-between gap-3">
-                        <p className="text-xs text-[#fce7f3] leading-snug">{item.message}</p>
-                        <span className="text-[10px] text-[#f9a8d4]/70 flex-shrink-0">
-                          {new Date(item.timestamp).toLocaleDateString()}
+                      <div
+                        key={item.id}
+                        className="bg-black/25 border border-white/10 rounded-xl px-3 py-2 text-xs flex flex-col gap-0.5"
+                      >
+                        <span className="text-white/95">{item.message}</span>
+                        <span className="text-[10px] opacity-60">
+                          {new Date(item.timestamp).toLocaleString()}
                         </span>
                       </div>
                     ))}
@@ -1656,81 +2198,26 @@
                 )}
               </div>
 
-              <div className="space-y-3">
+              {/* Danger Zone */}
+              <div className="theme-card border rounded-3xl p-5 space-y-2.5">
+                <h2 className="text-sm font-bold text-white">Clear Browser Data</h2>
                 <button
-                  onClick={handleExportJson}
-                  className="w-full p-4 rounded-2xl bg-[#4f1e36]/90 border border-[#f9a8d4]/20 hover:border-[#f472b6] flex items-center gap-4 text-left cursor-pointer"
+                  type="button"
+                  onClick={() => {
+                    setBooks([]);
+                    setJournalEntries([]);
+                    setPromptHistory([]);
+                    setActivityHistory([]);
+                    setReadingLogs([]);
+                    try {
+                      Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+                    } catch {}
+                    showToast('All browser data cleared');
+                  }}
+                  className="w-full py-2.5 rounded-2xl bg-red-900/50 hover:bg-red-800/70 border border-red-400/30 text-xs font-bold text-red-100 cursor-pointer"
                 >
-                  <div className="w-11 h-11 rounded-xl bg-[#f472b6]/20 text-[#fce7f3] flex items-center justify-center">
-                    <Icon name="Download" size={20} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-white">Export Library as JSON</p>
-                    <p className="text-xs text-[#f9a8d4]/80">
-                      Save books, tags, journal, prompts &amp; activity history
-                    </p>
-                  </div>
+                  Clear All Saved Books &amp; History
                 </button>
-
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full p-4 rounded-2xl bg-[#4f1e36]/90 border border-[#f9a8d4]/20 hover:border-[#f472b6] flex items-center gap-4 text-left cursor-pointer"
-                >
-                  <div className="w-11 h-11 rounded-xl bg-[#fde68a]/20 text-[#fde68a] flex items-center justify-center">
-                    <Icon name="Upload" size={20} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-white">Import JSON Backup</p>
-                    <p className="text-xs text-[#f9a8d4]/80">Restore your shelves from a file</p>
-                  </div>
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".json"
-                  onChange={handleImportJson}
-                  className="hidden"
-                />
-
-                <div className="pt-2">
-                  {!confirmClear ? (
-                    <button
-                      onClick={() => setConfirmClear(true)}
-                      className="w-full py-3 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-sm font-bold cursor-pointer"
-                    >
-                      Clear All Browser Data
-                    </button>
-                  ) : (
-                    <div className="p-4 rounded-2xl bg-rose-950/60 border border-rose-500/40 text-center space-y-3">
-                      <p className="text-xs text-rose-200 font-semibold">
-                        Delete all books, tags, journal entries, prompt history &amp; activity logs?
-                      </p>
-                      <div className="flex justify-center gap-2">
-                        <button
-                          onClick={() => {
-                            setBooks([]);
-                            setJournalEntries([]);
-                            setPromptHistory([]);
-                            setActivityHistory([]);
-                            setCurrentPrompt(null);
-                            Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
-                            setConfirmClear(false);
-                            showToast('All browser data cleared');
-                          }}
-                          className="px-4 py-1.5 rounded-full bg-rose-600 text-white text-xs font-bold cursor-pointer"
-                        >
-                          Yes, Clear
-                        </button>
-                        <button
-                          onClick={() => setConfirmClear(false)}
-                          className="px-4 py-1.5 rounded-full bg-[#4f1e36] text-white text-xs font-semibold cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
               </div>
             </div>
           )}
@@ -1856,70 +2343,69 @@
                   />
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {availableTags.map((tag) => {
-                    const active = (selectedBook.tags || []).includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        onClick={() => handleToggleBookTag(selectedBook.id, tag)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
-                          active
-                            ? 'bg-[#ec4899] border-[#fbcfe8] text-white'
-                            : 'bg-[#4f1e36] border-[#f9a8d4]/20 text-[#fce7f3]'
-                        }`}
-                      >
-                        {tag}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex justify-between pt-3 border-t border-white/10">
-                  <button
-                    onClick={() => handleDeleteBook(selectedBook.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:bg-rose-500/15 cursor-pointer"
-                  >
-                    <Icon name="Trash2" size={14} />
-                    <span>Remove</span>
-                  </button>
+                {/* Built-In Reading Timer */}
+                <div className="bg-[#2a101d]/85 p-4 rounded-2xl border border-[#f9a8d4]/20 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-[#f9a8d4] font-bold">
+                      Reading Timer
+                    </p>
+                    <p className="font-mono text-2xl font-bold text-white mt-0.5">
+                      {formatTimer(timerSeconds)}
+                    </p>
+                  </div>
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => {
-                        setEpubTargetBookId(selectedBook.id);
-                        epubFileInputRef.current?.click();
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#4f1e36] text-xs font-semibold text-[#fce7f3] hover:bg-[#642845] cursor-pointer"
+                      onClick={() => setIsTimerRunning((r) => !r)}
+                      className="px-4 py-2 rounded-full pill-active text-xs font-bold text-white cursor-pointer"
                     >
-                      <Icon name="Upload" size={14} />
-                      <span>{selectedBook.hasEpub ? 'Replace EPUB' : 'Attach EPUB'}</span>
+                      {isTimerRunning ? 'Pause' : 'Start'}
                     </button>
-                    {selectedBook.hasEpub && (
+                    {timerSeconds > 0 && (
                       <button
                         onClick={() => {
-                          const bk = selectedBook;
-                          setSelectedBook(null);
-                          handleOpenEpubReader(bk);
+                          setIsTimerRunning(false);
+                          const mins = Math.max(1, Math.round(timerSeconds / 60));
+                          logReadingSession(mins, selectedBook.title);
+                          setTimerSeconds(0);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer"
+                        className="px-3 py-2 rounded-full bg-[#4f1e36] text-[11px] font-bold text-[#fce7f3] cursor-pointer"
                       >
-                        <Icon name="BookOpen" size={14} />
-                        <span>Read EPUB</span>
+                        Log
                       </button>
                     )}
-                    <button
-                      onClick={() => {
-                        const id = selectedBook.id;
-                        setSelectedBook(null);
-                        setJournalForm((f) => ({ ...f, bookId: id }));
-                        setActiveTab('journal');
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl pill-active text-xs font-bold text-white cursor-pointer"
-                    >
-                      <Icon name="Feather" size={14} />
-                      <span>Reflect</span>
-                    </button>
                   </div>
+                </div>
+
+                {/* EPUB Reader & Attachment Actions */}
+                <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[#f9a8d4]/15">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedBook(null);
+                      handleOpenEpubReader(selectedBook);
+                    }}
+                    className="flex-1 py-2.5 px-4 rounded-2xl pill-active text-xs font-bold text-white flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Icon name="BookOpen" size={15} />
+                    <span>{selectedBook.hasEpub ? 'Read EPUB' : 'Open EPUB'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEpubTargetBookId(selectedBook.id);
+                      epubFileInputRef.current?.click();
+                    }}
+                    className="py-2.5 px-4 rounded-2xl bg-[#4f1e36] hover:bg-[#642845] border border-[#f9a8d4]/25 text-xs font-bold text-[#fce7f3] cursor-pointer"
+                  >
+                    {selectedBook.hasEpub ? 'Replace EPUB' : 'Attach EPUB'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteBook(selectedBook.id)}
+                    className="py-2.5 px-3.5 rounded-2xl bg-red-900/40 hover:bg-red-800/60 border border-red-400/25 text-xs font-bold text-red-100 cursor-pointer"
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
             </div>
@@ -1935,7 +2421,7 @@
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="bg-[#331323] border border-[#f9a8d4]/25 rounded-3xl max-w-md w-full max-h-[88vh] overflow-y-auto p-6 space-y-5 shadow-2xl"
+                className="bg-[#331323] border border-[#f9a8d4]/25 rounded-3xl max-w-lg w-full max-h-[88vh] overflow-y-auto p-6 space-y-5 shadow-2xl"
               >
                 <div className="flex items-center justify-between">
                   <h2 className="font-serif text-xl font-bold text-white">Add a Book</h2>
@@ -1947,51 +2433,40 @@
                   </button>
                 </div>
 
-                {/* Search Google Books + Open Library */}
+                {/* Live Dual Search */}
                 <form onSubmit={handleSearchBooks} className="flex gap-2">
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search Google Books & Open Library..."
-                    className="flex-1 bg-[#2a101d] border border-[#f9a8d4]/30 rounded-full px-4 py-2.5 text-xs text-white placeholder-[#f9a8d4]/50 focus:outline-none focus:border-[#f472b6]"
+                    placeholder="Search title or author (auto-searches)..."
+                    className="flex-1 bg-[#2a101d] border border-[#f9a8d4]/25 rounded-full px-4 py-2 text-xs text-white placeholder-[#f9a8d4]/60 focus:outline-none focus:border-[#f472b6]"
                   />
                   <button
                     type="submit"
-                    disabled={isSearching}
-                    className="px-4 py-2.5 rounded-full pill-active text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+                    className="px-4 py-2 rounded-full pill-active text-xs font-bold text-white cursor-pointer"
                   >
                     {isSearching ? '...' : 'Search'}
                   </button>
                 </form>
 
                 {searchResults.length > 0 && (
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {searchResults.map((result) => (
+                  <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+                    {searchResults.map((res) => (
                       <button
-                        key={result.id}
+                        key={res.id}
                         type="button"
-                        onClick={() => handleSelectSearchResult(result)}
-                        className="w-full flex items-center gap-3 p-2.5 rounded-2xl bg-[#2a101d] hover:bg-[#4f1e36] border border-[#f9a8d4]/15 text-left transition cursor-pointer"
+                        onClick={() => handleSelectSearchResult(res)}
+                        className="w-full text-left flex items-center gap-3 p-2.5 rounded-2xl bg-[#2a101d]/80 hover:bg-[#4f1e36] border border-[#f9a8d4]/15 transition cursor-pointer"
                       >
-                        {result.coverUrl ? (
-                          <img
-                            src={result.coverUrl}
-                            alt={result.title}
-                            className="w-10 h-14 object-cover rounded flex-shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-14 rounded bg-[#4f1e36] flex items-center justify-center flex-shrink-0">
-                            <Icon name="BookOpen" size={16} className="text-[#f9a8d4]" />
-                          </div>
-                        )}
+                        <BookCover book={res} className="w-10 h-14 flex-shrink-0" />
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold text-white truncate">{result.title}</p>
+                          <p className="text-xs font-bold text-white truncate">{res.title}</p>
                           <p className="text-[11px] text-[#f9a8d4]/80 truncate">
-                            {result.author} {result.year ? `• ${result.year}` : ''}
+                            {res.author} {res.year ? `• ${res.year}` : ''}
                           </p>
-                          <span className="inline-block mt-0.5 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#ec4899]/25 text-[#fbcfe8]">
-                            {result.source}
+                          <span className="inline-block mt-0.5 text-[9px] px-2 py-0.5 rounded-full bg-white/10 text-[#fce7f3]">
+                            {res.source}
                           </span>
                         </div>
                       </button>
@@ -1999,105 +2474,110 @@
                   </div>
                 )}
 
+                {/* Import DRM-Free EPUB */}
                 <button
                   type="button"
                   onClick={() => {
                     setEpubTargetBookId(null);
                     epubFileInputRef.current?.click();
                   }}
-                  className="w-full py-2.5 rounded-xl bg-[#4f1e36] border border-dashed border-[#f9a8d4]/45 hover:bg-[#642845] text-xs font-bold text-[#fce7f3] flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-2xl bg-[#4f1e36] hover:bg-[#642845] border border-[#f9a8d4]/25 text-xs font-bold text-[#fce7f3] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Icon name="BookOpen" size={15} className="text-[#f472b6]" />
-                  <span>Import DRM-Free .EPUB File from iPhone / Device</span>
+                  <span>Import DRM-Free .EPUB File from Device</span>
                 </button>
 
-                <div className="border-t border-white/10 pt-4">
-                  <p className="text-xs font-bold text-[#f9a8d4] mb-3">
-                    Or Add Manually (ARCs &amp; Unpublished Books)
+                {/* Manual Book Entry */}
+                <form
+                  onSubmit={handleManualAddBook}
+                  className="space-y-3 pt-3 border-t border-[#f9a8d4]/15"
+                >
+                  <p className="text-[11px] uppercase tracking-widest text-[#f9a8d4] font-bold">
+                    Or Add Manually
                   </p>
-                  <form onSubmit={handleManualAddBook} className="space-y-3">
-                    <input
-                      type="text"
-                      required
-                      value={manualTitle}
-                      onChange={(e) => setManualTitle(e.target.value)}
-                      placeholder="Book Title *"
-                      className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none"
-                    />
+                  <input
+                    type="text"
+                    required
+                    value={manualTitle}
+                    onChange={(e) => setManualTitle(e.target.value)}
+                    placeholder="Book title *"
+                    className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#f472b6]"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
                       value={manualAuthor}
                       onChange={(e) => setManualAuthor(e.target.value)}
                       placeholder="Author"
-                      className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none"
+                      className="bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none"
                     />
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <input
-                        type="number"
-                        min="1"
-                        value={manualPages}
-                        onChange={(e) => setManualPages(e.target.value)}
-                        placeholder="Pages"
-                        className="bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                      />
-                      <select
-                        value={manualStatus}
-                        onChange={(e) => setManualStatus(e.target.value)}
-                        className="bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                      >
-                        <option value="up-next">Up Next</option>
-                        <option value="reading">Reading</option>
-                        <option value="finished">Finished</option>
-                      </select>
-                    </div>
                     <input
-                      type="url"
-                      value={manualCoverUrl}
-                      onChange={(e) => {
-                        setManualCoverUrl(e.target.value);
-                        setManualCoverPreview('');
-                      }}
-                      placeholder="Custom Cover Image URL (optional)"
-                      className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none"
+                      type="number"
+                      min={1}
+                      value={manualPages}
+                      onChange={(e) => setManualPages(e.target.value)}
+                      placeholder="Pages"
+                      className="bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none"
                     />
-                    <label className="block w-full text-center py-2 rounded-xl bg-[#4f1e36] border border-[#f9a8d4]/25 text-[11px] font-semibold text-[#fce7f3] cursor-pointer hover:bg-[#642845]">
-                      Upload Cover Photo from Device
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleCoverFileUpload}
-                        className="hidden"
-                      />
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={manualSummary}
-                      onChange={(e) => setManualSummary(e.target.value)}
-                      placeholder="Short summary (optional)"
-                      className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none"
+                  </div>
+                  <select
+                    value={manualStatus}
+                    onChange={(e) => setManualStatus(e.target.value)}
+                    className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white"
+                  >
+                    <option value="up-next">Up Next</option>
+                    <option value="reading">Reading</option>
+                    <option value="finished">Finished</option>
+                  </select>
+                  <input
+                    type="url"
+                    value={manualCoverUrl}
+                    onChange={(e) => {
+                      setManualCoverUrl(e.target.value);
+                      if (e.target.value) setManualCoverPreview('');
+                    }}
+                    placeholder="Cover image URL (optional)"
+                    className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none"
+                  />
+                  <label className="block w-full py-2 px-3 rounded-xl bg-[#2a101d] border border-dashed border-[#f9a8d4]/30 text-center text-[11px] text-[#f9a8d4] cursor-pointer hover:border-[#f472b6]">
+                    {manualCoverPreview ? 'Cover photo selected ✓' : 'Upload cover photo from device'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleCoverFileUpload}
+                      className="hidden"
                     />
-                    <button
-                      type="submit"
-                      className="w-full py-2.5 rounded-xl pill-active text-white text-xs font-bold cursor-pointer"
-                    >
-                      Add Book to Shelf
-                    </button>
-                  </form>
-                </div>
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={manualSummary}
+                    onChange={(e) => setManualSummary(e.target.value)}
+                    placeholder="Short summary..."
+                    className="w-full bg-[#2a101d] border border-[#f9a8d4]/25 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl pill-active text-xs font-bold text-white cursor-pointer"
+                  >
+                    Add Book to Shelf
+                  </button>
+                </form>
               </div>
             </div>
           )}
 
-          {/* Hidden shared EPUB file input */}
+          {/* Hidden File Input for EPUB Attachment / Import */}
           <input
             ref={epubFileInputRef}
             type="file"
-            accept=".epub,application/epub+zip"
+            accept=".epub"
             onChange={handleEpubFileSelected}
             className="hidden"
           />
 
-          {/* Fullscreen Built-In EPUB Reader Modal */}
+          {/* =================================================================
+              FULLSCREEN EPUB READER OVERLAY (WITH SWIPE SUPPORT)
+             ================================================================= */}
           {activeEpubBook && (
             <div className="fixed inset-0 z-[60] bg-[#2a101d] flex flex-col">
               <div
@@ -2112,7 +2592,7 @@
                   <span>Close</span>
                 </button>
                 <p className="font-serif text-sm font-bold text-white truncate max-w-[45%]">
-                  {activeEpubBook.book.title}
+                  {activeEpubBook.book?.title || 'EPUB Reader'}
                 </p>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -2130,7 +2610,20 @@
                 </div>
               </div>
 
-              <div ref={epubViewerRef} className="flex-1 w-full overflow-hidden" />
+              <div
+                ref={epubViewerRef}
+                className="flex-1 w-full overflow-hidden touch-pan-y"
+                onTouchStart={(e) => {
+                  epubTouchStartX.current = e.touches[0].clientX;
+                }}
+                onTouchEnd={(e) => {
+                  if (epubTouchStartX.current === null) return;
+                  const diff = epubTouchStartX.current - e.changedTouches[0].clientX;
+                  if (diff > 50) epubRenditionRef.current?.next();
+                  if (diff < -50) epubRenditionRef.current?.prev();
+                  epubTouchStartX.current = null;
+                }}
+              />
 
               <div
                 className="flex items-center justify-between px-6 py-3 bg-[#331323] border-t border-[#f9a8d4]/20"
@@ -2142,7 +2635,7 @@
                 >
                   ← Prev
                 </button>
-                <span className="text-[11px] text-[#f9a8d4]/80">Auto-saves your spot</span>
+                <span className="text-[11px] text-[#f9a8d4]/80">Swipe or tap • Auto-saves spot</span>
                 <button
                   onClick={() => epubRenditionRef.current?.next()}
                   className="px-5 py-2 rounded-full pill-active text-white text-xs font-bold cursor-pointer"
