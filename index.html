@@ -813,8 +813,34 @@
         });
       };
 
+      const getEpubFromDB = async (bookId) => {
+        const db = await openEpubDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction('epubs', 'readonly');
+          const req = tx.objectStore('epubs').get(bookId);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      };
+
+      const handleOpenEpubReader = async (book) => {
+        if (!book) return;
+        try {
+          const data = await getEpubFromDB(book.id);
+          if (!data) {
+            showToast('No EPUB attached yet — tap Attach EPUB to add one');
+            setEpubTargetBookId(book.id);
+            epubFileInputRef.current?.click();
+            return;
+          }
+          setActiveEpubBook({ book, data });
+        } catch {
+          showToast('Could not open EPUB from browser storage');
+        }
+      };
+
       // Compress large cover images (data URLs) so they fit easily in localStorage
-      const compressCoverDataUrl = (dataUrl, maxWidth = 220, quality = 0.65) =>
+      const compressCoverDataUrl = (dataUrl, maxWidth = 180, quality = 0.6) =>
         new Promise((resolve) => {
           try {
             const img = new Image();
