@@ -842,27 +842,87 @@
         try {
           const buffer = await file.arrayBuffer();
           const targetId = epubTargetBookId;
+
+          // Extract metadata & embedded cover image directly from the EPUB file
+          let epubMeta = { title: '', author: '', summary: '', coverUrl: '' };
+          if (window.ePub) {
+            try {
+              const tempBook = window.ePub(buffer.slice(0));
+              await tempBook.ready;
+              const meta = await tempBook.loaded.metadata;
+              epubMeta.title = meta?.title || '';
+              epubMeta.author = meta?.creator || '';
+              epubMeta.summary = meta?.description
+                ? String(meta.description).replace(/<[^>]+>/g, '').trim()
+                : '';
+
+              try {
+                const coverHref = await tempBook.coverUrl();
+                if (coverHref) {
+                  const res = await fetch(coverHref);
+                  const blob = await res.blob();
+                  const dataUrl = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result);
+                    reader.readAsDataURL(blob);
+                  });
+                  if (typeof dataUrl === 'string' && dataUrl.startsWith('data:')) {
+                    epubMeta.coverUrl = dataUrl;
+                  }
+                }
+              } catch {}
+
+              try {
+                tempBook.destroy();
+              } catch {}
+            } catch {}
+          }
+
           if (targetId) {
             await saveEpubToDB(targetId, buffer);
             setBooks((prev) =>
-              prev.map((b) => (b.id === targetId ? { ...b, hasEpub: true } : b))
+              prev.map((b) => {
+                if (b.id !== targetId) return b;
+                const updated = {
+                  ...b,
+                  hasEpub: true,
+                  coverUrl: b.coverUrl || epubMeta.coverUrl || '',
+                  summary:
+                    b.summary && b.summary !== 'Added manually to your library.'
+                      ? b.summary
+                      : epubMeta.summary || b.summary,
+                };
+                return updated;
+              })
             );
             setSelectedBook((prev) =>
-              prev && prev.id === targetId ? { ...prev, hasEpub: true } : prev
+              prev && prev.id === targetId
+                ? {
+                    ...prev,
+                    hasEpub: true,
+                    coverUrl: prev.coverUrl || epubMeta.coverUrl || '',
+                  }
+                : prev
             );
             logActivity(`Attached EPUB file “${file.name}”`);
-            showToast('EPUB saved! Tap Read EPUB to open it');
+            showToast(
+              epubMeta.coverUrl
+                ? 'EPUB & cover saved! Tap Read EPUB'
+                : 'EPUB saved! Tap Read EPUB to open it'
+            );
           } else {
-            // Create a brand new book entry from the EPUB file directly
+            // Create a brand new book entry with auto-extracted EPUB metadata & cover
             const newId = `book-${Date.now()}`;
             const titleGuess = file.name.replace(/\.epub$/i, '').replace(/[_-]+/g, ' ');
             const newBook = {
               id: newId,
-              title: titleGuess || 'Untitled EPUB',
-              author: 'Imported EPUB',
-              coverUrl: '',
+              title: epubMeta.title || titleGuess || 'Untitled EPUB',
+              author: epubMeta.author || 'Imported EPUB',
+              coverUrl: epubMeta.coverUrl || '',
               genre: 'EPUB',
-              summary: 'Imported directly from your device as a DRM-free EPUB.',
+              summary:
+                epubMeta.summary ||
+                'Imported directly from your device as a DRM-free EPUB.',
               totalPages: 300,
               currentPage: 0,
               status: 'reading',
@@ -873,7 +933,7 @@
             await saveEpubToDB(newId, buffer);
             setBooks((prev) => [newBook, ...prev]);
             logActivity(`Imported EPUB “${newBook.title}”`);
-            showToast(`Added “${newBook.title}” & saved EPUB`);
+            showToast(`Added “${newBook.title}” with cover & details!`);
             setIsAddModalOpen(false);
           }
         } catch {
@@ -893,7 +953,8 @@
         const rendition = epubInstance.renderTo(container, {
           width: '100%',
           height: '100%',
-          spread: 'none',
+          flow: 'scrolled-doc',
+          manager: 'continuous',
         });
 
         rendition.themes.default({
@@ -901,10 +962,13 @@
             color: '#fdf2f8',
             background: '#2a101d',
             'font-family': 'Georgia, serif',
-            'line-height': '1.65',
-            padding: '0 16px',
+            'line-height': '1.7',
+            padding: '12px 18px 80px 18px',
+            margin: '0 auto',
+            'max-width': '680px',
           },
-          'p, span, div': { color: '#fdf2f8 !important' },
+          'p, span, div, li, h1, h2, h3': { color: '#fdf2f8 !important' },
+          img: { 'max-width': '100%', height: 'auto' },
         });
         rendition.themes.fontSize(`${epubFontSize}%`);
 
@@ -1461,7 +1525,7 @@
 
       return (
         <div
-          className="min-h-screen max-w-2xl mx-auto relative"
+          className="min-h-screen w-full max-w-[430px] sm:max-w-2xl mx-auto relative overflow-x-hidden"
           style={{ paddingBottom: 'calc(8.5rem + env(safe-area-inset-bottom, 0px))' }}
         >
           {/* Toast Notification */}
@@ -2612,35 +2676,26 @@
 
               <div
                 ref={epubViewerRef}
-                className="flex-1 w-full overflow-hidden touch-pan-y"
-                onTouchStart={(e) => {
-                  epubTouchStartX.current = e.touches[0].clientX;
-                }}
-                onTouchEnd={(e) => {
-                  if (epubTouchStartX.current === null) return;
-                  const diff = epubTouchStartX.current - e.changedTouches[0].clientX;
-                  if (diff > 50) epubRenditionRef.current?.next();
-                  if (diff < -50) epubRenditionRef.current?.prev();
-                  epubTouchStartX.current = null;
-                }}
+                className="flex-1 w-full overflow-y-auto overflow-x-hidden"
+                style={{ WebkitOverflowScrolling: 'touch' }}
               />
 
               <div
-                className="flex items-center justify-between px-6 py-3 bg-[#331323] border-t border-[#f9a8d4]/20"
+                className="flex items-center justify-between px-4 sm:px-6 py-3 bg-[#331323] border-t border-[#f9a8d4]/20"
                 style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
               >
                 <button
                   onClick={() => epubRenditionRef.current?.prev()}
-                  className="px-5 py-2 rounded-full bg-[#4f1e36] text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-[#4f1e36] text-white text-xs font-bold cursor-pointer"
                 >
-                  ← Prev
+                  ← Prev Ch.
                 </button>
-                <span className="text-[11px] text-[#f9a8d4]/80">Swipe or tap • Auto-saves spot</span>
+                <span className="text-[11px] text-[#f9a8d4]/80">Scroll to read • Auto-saves</span>
                 <button
                   onClick={() => epubRenditionRef.current?.next()}
-                  className="px-5 py-2 rounded-full pill-active text-white text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-full pill-active text-white text-xs font-bold cursor-pointer"
                 >
-                  Next →
+                  Next Ch. →
                 </button>
               </div>
             </div>
