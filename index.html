@@ -1902,6 +1902,369 @@
           )}
 
           {/* =================================================================
+              TAB: JOURNAL (DAILY GOAL, CALENDAR & THOUGHTS COMPOSER)
+             ================================================================= */}
+          {activeTab === 'journal' && (
+            <div
+              className="px-4 space-y-5"
+              style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))' }}
+            >
+              <header className="flex items-start justify-between">
+                <div>
+                  <h1 className="font-serif text-3xl font-bold text-white">Journal</h1>
+                  <p className="text-sm text-[#f9a8d4] mt-0.5">
+                    Daily goals, reading calendar &amp; reflections
+                  </p>
+                </div>
+                <ReaderAvatarMascot />
+              </header>
+
+              {/* Daily Reading Goal & Timer */}
+              <div className="theme-card rounded-3xl border p-5 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif text-lg font-bold text-white">Daily Reading Goal</h2>
+                    <p className="text-xs text-[#f9a8d4]">
+                      {Math.round(liveMinutesToday)} / {dailyGoalMinutes} min today ({goalProgressPct}%)
+                    </p>
+                  </div>
+                  <input
+                    type="number"
+                    min={1}
+                    value={dailyGoalMinutes}
+                    onChange={(e) => setDailyGoalMinutes(Math.max(1, Number(e.target.value) || 60))}
+                    aria-label="Daily goal in minutes"
+                    className="w-20 px-2.5 py-1.5 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/30 text-xs text-center text-white font-bold"
+                  />
+                </div>
+
+                <div className="w-full h-2.5 rounded-full bg-[#2a101d] overflow-hidden">
+                  <div
+                    className="h-full rounded-full pill-active transition-all duration-300"
+                    style={{ width: `${goalProgressPct}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xl font-bold text-white">
+                    {formatTimer(goalTimerSeconds)}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setIsGoalTimerRunning((r) => !r)}
+                      className="px-4 py-2 rounded-full pill-active text-white text-xs font-bold cursor-pointer"
+                    >
+                      {isGoalTimerRunning ? 'Pause' : 'Start'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (goalTimerSeconds > 0) {
+                          logReadingSession(Math.max(1, Math.round(goalTimerSeconds / 60)));
+                          setGoalTimerSeconds(0);
+                          setIsGoalTimerRunning(false);
+                        }
+                      }}
+                      className="px-4 py-2 rounded-full bg-[#2a101d] border border-[#f9a8d4]/25 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Log
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Monthly Reading Calendar */}
+              <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
+                <div className="flex items-center justify-between">
+                  <button
+                    onClick={() =>
+                      setCalendarMonth((m) =>
+                        m.month === 0 ? { year: m.year - 1, month: 11 } : { year: m.year, month: m.month - 1 }
+                      )
+                    }
+                    className="px-3 py-1 rounded-full bg-[#2a101d] text-[#f9a8d4] text-xs font-bold cursor-pointer"
+                  >
+                    ←
+                  </button>
+                  <h2 className="font-serif text-base font-bold text-white">
+                    {new Date(calendarMonth.year, calendarMonth.month).toLocaleString('default', {
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </h2>
+                  <button
+                    onClick={() =>
+                      setCalendarMonth((m) =>
+                        m.month === 11 ? { year: m.year + 1, month: 0 } : { year: m.year, month: m.month + 1 }
+                      )
+                    }
+                    className="px-3 py-1 rounded-full bg-[#2a101d] text-[#f9a8d4] text-xs font-bold cursor-pointer"
+                  >
+                    →
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[#f9a8d4]/80 font-semibold">
+                  {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                    <div key={i}>{d}</div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1">
+                  {calendarCells.map((dateStr, idx) => {
+                    if (!dateStr) return <div key={`empty-${idx}`} />;
+                    const hasRead =
+                      readingLogs.some((l) => l.date === dateStr) ||
+                      journalEntries.some((j) => j.date === dateStr);
+                    const isSelected = selectedCalendarDate === dateStr;
+                    return (
+                      <button
+                        key={dateStr}
+                        onClick={() => setSelectedCalendarDate(dateStr)}
+                        className={`h-9 rounded-xl text-xs font-semibold flex flex-col items-center justify-center cursor-pointer transition ${
+                          isSelected
+                            ? 'pill-active text-white'
+                            : hasRead
+                            ? 'bg-[#ec4899]/25 text-white border border-[#f9a8d4]/40'
+                            : 'bg-[#2a101d]/50 text-[#fce7f3]/75 hover:bg-[#2a101d]'
+                        }`}
+                      >
+                        <span>{Number(dateStr.slice(-2))}</span>
+                        {hasRead && !isSelected && (
+                          <span className="w-1 h-1 rounded-full bg-[#f472b6] mt-0.5" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Selected Day Summary */}
+                <div className="pt-3 border-t border-[#f9a8d4]/15 space-y-2">
+                  <p className="text-xs font-bold text-[#f9a8d4]">
+                    {selectedCalendarDate}
+                  </p>
+                  {readingLogs.filter((l) => l.date === selectedCalendarDate).length === 0 &&
+                  journalEntries.filter((j) => j.date === selectedCalendarDate).length === 0 ? (
+                    <p className="text-xs text-[#fce7f3]/65 italic">
+                      No reading logs or notes for this day yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {readingLogs
+                        .filter((l) => l.date === selectedCalendarDate)
+                        .map((l) => (
+                          <div
+                            key={l.id}
+                            className="text-xs bg-[#2a101d]/70 rounded-xl px-3 py-2 text-[#fce7f3]"
+                          >
+                            📖 <strong>{l.bookTitle}</strong> — {l.minutes} min
+                          </div>
+                        ))}
+                      {journalEntries
+                        .filter((j) => j.date === selectedCalendarDate)
+                        .map((j) => (
+                          <div
+                            key={j.id}
+                            className="text-xs bg-[#2a101d]/70 rounded-xl px-3 py-2 text-[#fce7f3] space-y-1"
+                          >
+                            {j.quote && <p className="italic text-[#f9a8d4]">“{j.quote}”</p>}
+                            <p>{j.reflection}</p>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Log Thoughts & Feelings Composer */}
+              <form
+                onSubmit={handleAddJournalEntry}
+                className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl"
+              >
+                <h2 className="font-serif text-lg font-bold text-white">
+                  Log Your Thoughts &amp; Feelings
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    value={journalForm.bookId}
+                    onChange={(e) => setJournalForm((f) => ({ ...f, bookId: e.target.value }))}
+                    className="px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
+                  >
+                    <option value="">General Note</option>
+                    {books.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.title}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={journalForm.date}
+                    onChange={(e) => setJournalForm((f) => ({ ...f, date: e.target.value }))}
+                    className="px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={journalForm.quote}
+                  onChange={(e) => setJournalForm((f) => ({ ...f, quote: e.target.value }))}
+                  placeholder="Favorite quote (optional)..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs italic text-white placeholder-[#f9a8d4]/60 focus:outline-none"
+                />
+                <textarea
+                  rows={3}
+                  required
+                  value={journalForm.reflection}
+                  onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))}
+                  placeholder="What are you thinking or feeling about what you read?"
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white placeholder-[#f9a8d4]/60 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl pill-active text-white text-xs font-bold cursor-pointer"
+                >
+                  Save Reflection
+                </button>
+              </form>
+
+              {/* Saved Reflections List */}
+              <div className="space-y-3">
+                <h2 className="text-base font-bold text-white">
+                  Saved Reflections ({filteredJournal.length})
+                </h2>
+                {filteredJournal.length === 0 ? (
+                  <p className="text-xs text-[#f9a8d4]/75 text-center py-4">
+                    Your saved reflections will appear here.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {filteredJournal.map((entry) => {
+                      const bk = books.find((b) => b.id === entry.bookId);
+                      return (
+                        <div
+                          key={entry.id}
+                          className="theme-card rounded-2xl border p-4 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between text-[11px] text-[#f9a8d4]">
+                            <span className="font-bold">{bk ? bk.title : 'General Note'}</span>
+                            <span>{entry.date}</span>
+                          </div>
+                          {entry.quote && (
+                            <p className="text-xs italic text-[#f9a8d4]/90">“{entry.quote}”</p>
+                          )}
+                          <p className="text-xs text-[#fce7f3] leading-relaxed">
+                            {entry.reflection}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* =================================================================
+              TAB: MORE (THEMES, BACKUP & ACTIVITY HISTORY)
+             ================================================================= */}
+          {activeTab === 'more' && (
+            <div
+              className="px-4 space-y-5"
+              style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))' }}
+            >
+              <header className="flex items-start justify-between">
+                <div>
+                  <h1 className="font-serif text-3xl font-bold text-white">More</h1>
+                  <p className="text-sm text-[#f9a8d4] mt-0.5">
+                    Themes, backups &amp; reading history
+                  </p>
+                </div>
+                <ReaderAvatarMascot />
+              </header>
+
+              {/* Color Theme Picker */}
+              <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
+                <h2 className="font-serif text-lg font-bold text-white">App Theme</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {APP_THEMES.map((t) => {
+                    const active = theme === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => {
+                          setTheme(t.id);
+                          document.body.setAttribute('data-theme', t.id);
+                          try {
+                            localStorage.setItem(STORAGE_KEYS.THEME, t.id);
+                          } catch {}
+                          showToast(`Switched to ${t.label}`);
+                        }}
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-2xl border text-xs font-bold cursor-pointer transition ${
+                          active
+                            ? 'pill-active text-white border-white/50'
+                            : 'bg-[#2a101d]/75 border-[#f9a8d4]/20 text-[#fce7f3]'
+                        }`}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full border border-white/40 flex-shrink-0"
+                          style={{ backgroundColor: t.swatch }}
+                        />
+                        <span className="truncate">{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Export / Import Backup */}
+              <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
+                <h2 className="font-serif text-lg font-bold text-white">Library Backup</h2>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    onClick={handleExportJson}
+                    className="py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer"
+                  >
+                    Export JSON
+                  </button>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="py-2.5 rounded-2xl bg-[#2a101d] border border-[#f9a8d4]/25 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Import JSON
+                  </button>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  onChange={handleImportJson}
+                  className="hidden"
+                />
+              </div>
+
+              {/* Activity History */}
+              <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
+                <h2 className="font-serif text-lg font-bold text-white">
+                  Recent Activity ({activityHistory.length})
+                </h2>
+                {activityHistory.length === 0 ? (
+                  <p className="text-xs text-[#f9a8d4]/75">No activity recorded yet.</p>
+                ) : (
+                  <div className="max-h-56 overflow-y-auto space-y-2">
+                    {activityHistory.map((act) => (
+                      <div
+                        key={act.id}
+                        className="text-xs bg-[#2a101d]/65 rounded-xl px-3 py-2 text-[#fce7f3]"
+                      >
+                        {act.message}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* =================================================================
               FULLSCREEN EPUB READER OVERLAY
              ================================================================= */}
           {activeEpubBook && (
@@ -2300,6 +2663,8 @@
               {[
                 { id: 'library', label: 'Library', icon: 'BookOpen' },
                 { id: 'prompts', label: 'Prompts', icon: 'Sparkles' },
+                { id: 'journal', label: 'Journal', icon: 'Calendar' },
+                { id: 'more', label: 'More', icon: 'SlidersHorizontal' },
               ].map((item) => {
                 const active = activeTab === item.id;
                 return (
