@@ -647,24 +647,24 @@
       const epubRenditionRef = useRef(null);
       const epubFileInputRef = useRef(null);
       const epubTouchStartX = useRef(null);
-
-      // Apply Active Color Theme to <body>
-      useEffect(() => {
-        if (theme === 'pink') {
-          document.body.removeAttribute('data-theme');
-        } else {
-          document.body.setAttribute('data-theme', theme);
-        }
-        try {
-          localStorage.setItem(STORAGE_KEYS.THEME, theme);
-        } catch {}
-      }, [theme]);
-
-      // Persist Library Data to localStorage
+      // Persist Library Data to localStorage (with quota safety)
       useEffect(() => {
         try {
           localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(books));
-        } catch {}
+        } catch (err) {
+          // If base64 cover images fill up localStorage (~5MB), aggressively strip inline covers so books always save
+          try {
+            const slimBooks = books.map((b) =>
+              b.coverUrl && b.coverUrl.startsWith('data:')
+                ? { ...b, coverUrl: '' }
+                : b
+            );
+            localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(slimBooks));
+            showToast('Storage full — saved books without inline cover photos');
+          } catch {
+            showToast('Browser storage is full! Export a JSON backup in More.');
+          }
+        }
       }, [books]);
 
       useEffect(() => {
@@ -813,28 +813,28 @@
         });
       };
 
-      const getEpubFromDB = async (bookId) => {
-        const db = await openEpubDB();
-        return new Promise((resolve, reject) => {
-          const tx = db.transaction('epubs', 'readonly');
-          const req = tx.objectStore('epubs').get(bookId);
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-      };
-
-      const handleOpenEpubReader = async (book) => {
-        try {
-          const data = await getEpubFromDB(book.id);
-          if (!data) {
-            showToast('No EPUB file attached yet — tap Attach EPUB first');
-            return;
+      // Compress large cover images (data URLs) so they fit easily in localStorage
+      const compressCoverDataUrl = (dataUrl, maxWidth = 220, quality = 0.65) =>
+        new Promise((resolve) => {
+          try {
+            const img = new Image();
+            img.onload = () => {
+              const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+              const w = Math.max(1, Math.round(img.width * scale));
+              const h = Math.max(1, Math.round(img.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = () => resolve(dataUrl);
+            img.src = dataUrl;
+          } catch {
+            resolve(dataUrl);
           }
-          setActiveEpubBook({ book, data });
-        } catch {
-          showToast('Could not open EPUB file');
-        }
-      };
+        });
 
       const handleEpubFileSelected = async (e) => {
         const file = e.target.files?.[0];
@@ -867,7 +867,7 @@
                     reader.readAsDataURL(blob);
                   });
                   if (typeof dataUrl === 'string' && dataUrl.startsWith('data:')) {
-                    epubMeta.coverUrl = dataUrl;
+                    epubMeta.coverUrl = await compressCoverDataUrl(dataUrl);
                   }
                 }
               } catch {}
@@ -1245,8 +1245,9 @@
         const file = e.target.files?.[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = (ev) => {
-          setManualCoverPreview(ev.target.result);
+        reader.onload = async (ev) => {
+          const compressed = await compressCoverDataUrl(ev.target.result);
+          setManualCoverPreview(compressed);
           setManualCoverUrl('');
         };
         reader.readAsDataURL(file);
