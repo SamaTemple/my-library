@@ -1993,6 +1993,330 @@
               </div>
             </div>
           )}
+
+          {/* Hidden EPUB File Input */}
+          <input
+            ref={epubFileInputRef}
+            type="file"
+            accept=".epub,application/epub+zip"
+            onChange={handleEpubFileSelected}
+            className="hidden"
+          />
+
+          {/* =================================================================
+              BOOK DETAIL MODAL (READ EPUB, ATTACH EPUB, TIMER & PROGRESS)
+             ================================================================= */}
+          {selectedBook && (
+            <div
+              className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+              onClick={() => {
+                setIsTimerRunning(false);
+                setSelectedBook(null);
+              }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="theme-modal w-full max-w-md max-h-[88vh] overflow-y-auto rounded-3xl border p-5 space-y-4 shadow-2xl"
+              >
+                <div className="flex items-start gap-4">
+                  <BookCover
+                    book={selectedBook}
+                    className="w-24 h-36 flex-shrink-0"
+                  />
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="font-serif text-xl font-bold text-white leading-tight">
+                        {selectedBook.title}
+                      </h2>
+                      <button
+                        onClick={() => {
+                          setIsTimerRunning(false);
+                          setSelectedBook(null);
+                        }}
+                        className="p-1.5 rounded-full bg-white/10 text-[#f9a8d4] hover:text-white cursor-pointer"
+                      >
+                        <Icon name="X" size={16} />
+                      </button>
+                    </div>
+                    <p className="text-xs text-[#f9a8d4]">{selectedBook.author}</p>
+                    <p className="text-[11px] text-[#fce7f3]/75 pt-1 line-clamp-4">
+                      {selectedBook.summary}
+                    </p>
+                  </div>
+                </div>
+
+                {/* EPUB Actions */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    onClick={() => handleOpenEpubReader(selectedBook)}
+                    className="py-2.5 px-3 rounded-2xl pill-active text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Icon name="BookOpen" size={15} />
+                    <span>Read EPUB</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setEpubTargetBookId(selectedBook.id);
+                      epubFileInputRef.current?.click();
+                    }}
+                    className="py-2.5 px-3 rounded-2xl bg-[#4f1e36] border border-[#f9a8d4]/25 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Icon name="Upload" size={15} />
+                    <span>{selectedBook.hasEpub ? 'Replace EPUB' : 'Attach EPUB'}</span>
+                  </button>
+                </div>
+
+                {/* Built-in Reading Timer */}
+                <div className="theme-card rounded-2xl border p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#f9a8d4]">
+                      Reading Timer
+                    </span>
+                    <span className="font-mono text-lg font-bold text-white">
+                      {formatTimer(timerSeconds)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setIsTimerRunning((r) => !r)}
+                      className="flex-1 py-2 rounded-xl pill-active text-white text-xs font-bold cursor-pointer"
+                    >
+                      {isTimerRunning ? 'Pause' : 'Start'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (timerSeconds > 0) {
+                          logReadingSession(Math.max(1, Math.round(timerSeconds / 60)), selectedBook.title);
+                          setTimerSeconds(0);
+                          setIsTimerRunning(false);
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#4f1e36] border border-[#f9a8d4]/25 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Log
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsTimerRunning(false);
+                        setTimerSeconds(0);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-white/10 text-[#f9a8d4] text-xs cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+
+                {/* Page Progress */}
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs text-[#f9a8d4]">
+                    <span>Progress</span>
+                    <span>
+                      {selectedBook.currentPage || 0} / {selectedBook.totalPages || 300} pages
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={selectedBook.totalPages || 300}
+                    value={selectedBook.currentPage || 0}
+                    onChange={(e) => handleUpdateProgress(selectedBook.id, e.target.value)}
+                    className="w-full accent-[#ec4899] cursor-pointer"
+                  />
+                </div>
+
+                {/* Tags */}
+                <div className="flex flex-wrap gap-1.5">
+                  {availableTags.map((tag) => {
+                    const active = (selectedBook.tags || []).includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        onClick={() => handleToggleBookTag(selectedBook.id, tag)}
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                          active
+                            ? 'bg-[#ec4899] border-[#fbcfe8] text-white'
+                            : 'bg-white/5 border-[#f9a8d4]/25 text-[#fce7f3]'
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Delete */}
+                <div className="pt-2 border-t border-[#f9a8d4]/15 flex justify-end">
+                  <button
+                    onClick={() => handleDeleteBook(selectedBook.id)}
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Icon name="Trash2" size={14} />
+                    <span>Delete Book</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =================================================================
+              ADD BOOK MODAL (LIVE SEARCH, EPUB IMPORT & MANUAL ENTRY)
+             ================================================================= */}
+          {isAddModalOpen && (
+            <div
+              className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+              onClick={() => setIsAddModalOpen(false)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="theme-modal w-full max-w-md max-h-[88vh] overflow-y-auto rounded-3xl border p-5 space-y-4 shadow-2xl"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="font-serif text-xl font-bold text-white">Add Book</h2>
+                  <button
+                    onClick={() => setIsAddModalOpen(false)}
+                    className="p-1.5 rounded-full bg-white/10 text-[#f9a8d4] cursor-pointer"
+                  >
+                    <Icon name="X" size={16} />
+                  </button>
+                </div>
+
+                {/* Import EPUB Directly */}
+                <button
+                  onClick={() => {
+                    setEpubTargetBookId(null);
+                    epubFileInputRef.current?.click();
+                  }}
+                  className="w-full py-2.5 rounded-2xl pill-active text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Icon name="Upload" size={15} />
+                  <span>Import .EPUB File (Auto-fills Cover &amp; Details)</span>
+                </button>
+
+                {/* Live Search */}
+                <form onSubmit={handleSearchBooks} className="space-y-2">
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Type a book title or author..."
+                    className="w-full px-4 py-2.5 rounded-2xl bg-[#4f1e36] border border-[#f9a8d4]/25 text-sm text-white placeholder-[#f9a8d4]/60 focus:outline-none focus:border-[#ec4899]"
+                  />
+                  {isSearching && (
+                    <p className="text-[11px] text-[#f9a8d4] px-1">Searching...</p>
+                  )}
+                  {searchResults.length > 0 && (
+                    <div className="max-h-52 overflow-y-auto space-y-2 pt-1">
+                      {searchResults.map((res) => (
+                        <button
+                          key={res.id}
+                          type="button"
+                          onClick={() => handleSelectSearchResult(res)}
+                          className="w-full text-left flex items-center gap-3 p-2 rounded-xl bg-[#4f1e36]/80 hover:bg-[#642845] border border-[#f9a8d4]/15 cursor-pointer"
+                        >
+                          <div className="w-10 h-14 rounded bg-[#2a101d] overflow-hidden flex-shrink-0">
+                            {res.coverUrl && (
+                              <img
+                                src={res.coverUrl}
+                                alt={res.title}
+                                className="w-full h-full object-cover"
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-white truncate">{res.title}</p>
+                            <p className="text-[11px] text-[#f9a8d4] truncate">
+                              {res.author} {res.year ? `• ${res.year}` : ''}
+                            </p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </form>
+
+                {/* Manual Entry */}
+                <form onSubmit={handleManualAddBook} className="space-y-2.5 pt-3 border-t border-[#f9a8d4]/15">
+                  <p className="text-xs font-bold text-[#f9a8d4]">Or Add Manually</p>
+                  <input
+                    type="text"
+                    required
+                    value={manualTitle}
+                    onChange={(e) => setManualTitle(e.target.value)}
+                    placeholder="Title *"
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#4f1e36] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={manualAuthor}
+                    onChange={(e) => setManualAuthor(e.target.value)}
+                    placeholder="Author"
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#4f1e36] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      value={manualPages}
+                      onChange={(e) => setManualPages(e.target.value)}
+                      placeholder="Pages"
+                      className="px-3.5 py-2 rounded-xl bg-[#4f1e36] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
+                    />
+                    <select
+                      value={manualStatus}
+                      onChange={(e) => setManualStatus(e.target.value)}
+                      className="px-3 py-2 rounded-xl bg-[#4f1e36] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
+                    >
+                      <option value="up-next">Up Next</option>
+                      <option value="reading">Reading</option>
+                      <option value="finished">Finished</option>
+                    </select>
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl pill-active text-white text-xs font-bold cursor-pointer"
+                  >
+                    Save Book
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Floating Add Button */}
+          {!activeEpubBook && (
+            <button
+              onClick={() => setIsAddModalOpen(true)}
+              aria-label="Add Book"
+              className="fixed right-5 safe-bottom-fab z-30 w-14 h-14 rounded-full pill-active text-white flex items-center justify-center shadow-2xl cursor-pointer"
+            >
+              <Icon name="Plus" size={24} />
+            </button>
+          )}
+
+          {/* Floating Bottom Dock */}
+          {!activeEpubBook && (
+            <nav className="fixed left-1/2 -translate-x-1/2 safe-bottom-dock z-30 frosted-dock rounded-full px-3 py-2 flex items-center gap-2 border">
+              {[
+                { id: 'library', label: 'Library', icon: 'BookOpen' },
+                { id: 'prompts', label: 'Prompts', icon: 'Sparkles' },
+              ].map((item) => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                      active ? 'pill-active text-white' : 'text-[#fce7f3]/80 hover:text-white'
+                    }`}
+                  >
+                    <Icon name={item.icon} size={16} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </div>
       );
     }
