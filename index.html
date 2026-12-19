@@ -654,7 +654,63 @@
       const epubViewerRef = useRef(null);
       const epubRenditionRef = useRef(null);
       const epubFileInputRef = useRef(null);
-      const epubTouchStartX = useRef(null);
+      const lastChromeToggleRef = useRef(0);
+
+      const toggleReaderChrome = () => {
+        const now = Date.now();
+        if (now - lastChromeToggleRef.current < 280) return;
+        lastChromeToggleRef.current = now;
+        setShowReaderChrome((prev) => !prev);
+      };
+
+      const stopReadAloud = () => {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+        setIsReadingAloud(false);
+      };
+
+      const handleToggleReadAloud = () => {
+        if (!('speechSynthesis' in window)) {
+          showToast('Read aloud is not supported on this browser');
+          return;
+        }
+        if (isReadingAloud) {
+          stopReadAloud();
+          return;
+        }
+        try {
+          const iframe = epubViewerRef.current?.querySelector('iframe');
+          const text = iframe?.contentDocument?.body?.innerText?.trim();
+          if (!text) {
+            showToast('No readable text found on this page');
+            return;
+          }
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text.slice(0, 12000));
+          const voices = window.speechSynthesis.getVoices() || [];
+          const preferred =
+            voices.find(
+              (v) =>
+                v.lang?.startsWith('en') &&
+                /(Premium|Enhanced|Neural|Siri|Google)/i.test(v.name)
+            ) ||
+            voices.find((v) =>
+              /(Samantha|Ava|Zoe|Karen|Daniel|Moira|Tessa)/i.test(v.name)
+            ) ||
+            voices.find((v) => v.lang?.startsWith('en'));
+          if (preferred) utterance.voice = preferred;
+          utterance.rate = 0.94;
+          utterance.pitch = 1.0;
+          utterance.onend = () => setIsReadingAloud(false);
+          utterance.onerror = () => setIsReadingAloud(false);
+          setIsReadingAloud(true);
+          window.speechSynthesis.speak(utterance);
+        } catch {
+          showToast('Could not start Read Aloud');
+          setIsReadingAloud(false);
+        }
+      };
 
       // Reader theme colors synced with active app theme
       const readerThemePalette = useMemo(() => {
@@ -671,59 +727,6 @@
             return { bg: '#2a101d', text: '#fdf2f8', bar: '#331323' };
         }
       }, [theme]);
-
-      const stopReadAloud = () => {
-        try {
-          window.speechSynthesis?.cancel();
-        } catch {}
-        setIsReadingAloud(false);
-      };
-
-      const toggleReadAloud = () => {
-        if (!('speechSynthesis' in window)) {
-          showToast('Read aloud is not supported in this browser');
-          return;
-        }
-        if (isReadingAloud) {
-          stopReadAloud();
-          return;
-        }
-        try {
-          const contents = epubRenditionRef.current?.getContents?.();
-          const doc = contents?.[0]?.document;
-          const text = doc?.body?.innerText?.trim() || '';
-          if (!text) {
-            showToast('No readable text found in this chapter yet');
-            return;
-          }
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance(text);
-          // Pick the most natural-sounding English voice available on the device
-          const voices = window.speechSynthesis.getVoices() || [];
-          const preferredNames = [
-            'samantha', 'karen', 'moira', 'tessa', 'serena', 'daniel',
-            'martha', 'arthur', 'natural', 'enhanced', 'premium', 'google us english', 'google uk english female'
-          ];
-          const bestVoice =
-            voices.find(
-              (v) =>
-                v.lang?.startsWith('en') &&
-                preferredNames.some((p) => v.name.toLowerCase().includes(p))
-            ) ||
-            voices.find((v) => v.lang?.startsWith('en-')) ||
-            voices[0];
-          if (bestVoice) utterance.voice = bestVoice;
-          utterance.rate = 0.94;
-          utterance.pitch = 1.02;
-          utterance.onend = () => setIsReadingAloud(false);
-          utterance.onerror = () => setIsReadingAloud(false);
-          setIsReadingAloud(true);
-          window.speechSynthesis.speak(utterance);
-        } catch {
-          setIsReadingAloud(false);
-          showToast('Could not start read aloud');
-        }
-      };
       // Persist Library Data to localStorage (with quota safety)
       useEffect(() => {
         try {
@@ -1078,17 +1081,16 @@
         });
         rendition.themes.fontSize(`${epubFontSize}%`);
 
-        // Tap anywhere on the chapter text to toggle the top/bottom reader bars (works on desktop & iOS touch)
-        rendition.on('click', () => {
-          setShowReaderChrome((prev) => !prev);
-        });
-
+        // Single smooth tap-to-hide handler (debounced, ignores scrolling)
         let touchStartY = 0;
         let touchStartX = 0;
         let touchMoved = false;
+        let touchStartTime = 0;
+
         rendition.hooks.content.register((contents) => {
           const doc = contents.document;
           if (!doc) return;
+
           doc.addEventListener(
             'touchstart',
             (ev) => {
@@ -1096,30 +1098,43 @@
               if (!t) return;
               touchStartX = t.clientX;
               touchStartY = t.clientY;
+              touchStartTime = Date.now();
               touchMoved = false;
             },
             { passive: true }
           );
+
           doc.addEventListener(
             'touchmove',
             (ev) => {
               const t = ev.touches?.[0];
               if (!t) return;
-              if (Math.abs(t.clientX - touchStartX) > 10 || Math.abs(t.clientY - touchStartY) > 10) {
+              if (Math.abs(t.clientX - touchStartX) > 12 || Math.abs(t.clientY - touchStartY) > 12) {
                 touchMoved = true;
               }
             },
             { passive: true }
           );
+
           doc.addEventListener(
             'touchend',
-            () => {
-              if (!touchMoved) {
-                setShowReaderChrome((prev) => !prev);
+            (ev) => {
+              const elapsed = Date.now() - touchStartTime;
+              const targetTag = ev.target?.tagName?.toLowerCase();
+              if (!touchMoved && elapsed < 350 && targetTag !== 'a') {
+                toggleReaderChrome();
               }
             },
             { passive: true }
           );
+
+          // Desktop click support
+          doc.addEventListener('click', (ev) => {
+            const targetTag = ev.target?.tagName?.toLowerCase();
+            if (targetTag !== 'a') {
+              toggleReaderChrome();
+            }
+          });
         });
 
         const savedCfi = localStorage.getItem(`epub_cfi_${activeEpubBook.book.id}`);
@@ -1171,7 +1186,6 @@
         epubRenditionRef.current = rendition;
 
         return () => {
-          stopReadAloud();
           try {
             epubInstance.destroy();
           } catch {}
@@ -2405,15 +2419,15 @@
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   <button
-                    onClick={toggleReadAloud}
-                    title={isReadingAloud ? 'Stop reading aloud' : 'Read chapter aloud'}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition ${
+                    onClick={handleToggleReadAloud}
+                    title={isReadingAloud ? 'Stop Read Aloud' : 'Listen to Chapter'}
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 cursor-pointer transition ${
                       isReadingAloud
-                        ? 'pill-active text-white'
+                        ? 'bg-rose-500 text-white'
                         : 'bg-white/10 text-white hover:bg-white/20'
                     }`}
                   >
-                    <Icon name={isReadingAloud ? 'Square' : 'Headphones'} size={14} />
+                    <Icon name={isReadingAloud ? 'Square' : 'Headphones'} size={13} />
                     <span>{isReadingAloud ? 'Stop' : 'Listen'}</span>
                   </button>
                   <button
@@ -2444,7 +2458,6 @@
               {/* Scrollable EPUB Content Area */}
               <div
                 ref={epubViewerRef}
-                onClick={() => setShowReaderChrome((prev) => !prev)}
                 className="flex-1 w-full overflow-hidden"
                 style={{
                   backgroundColor: readerThemePalette.bg,
@@ -2507,10 +2520,7 @@
                 {/* Chapter Navigation */}
                 <div className="flex items-center justify-between">
                   <button
-                    onClick={() => {
-                      stopReadAloud();
-                      epubRenditionRef.current?.prev();
-                    }}
+                    onClick={() => epubRenditionRef.current?.prev()}
                     className="px-4 py-2 rounded-full bg-white/10 text-white text-xs font-bold cursor-pointer"
                   >
                     ← Prev Ch.
@@ -2519,10 +2529,7 @@
                     Tap text to hide/show bars
                   </span>
                   <button
-                    onClick={() => {
-                      stopReadAloud();
-                      epubRenditionRef.current?.next();
-                    }}
+                    onClick={() => epubRenditionRef.current?.next()}
                     className="px-4 py-2 rounded-full pill-active text-white text-xs font-bold cursor-pointer"
                   >
                     Next Ch. →
