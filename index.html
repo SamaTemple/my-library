@@ -635,6 +635,19 @@
       const [isAddModalOpen, setIsAddModalOpen] = useState(false);
       const [toast, setToast] = useState('');
 
+      // Mobile-Only Splash Screen ("akwụkwọ")
+      const [showSplash, setShowSplash] = useState(true);
+      const [splashFading, setSplashFading] = useState(false);
+
+      useEffect(() => {
+        const fadeTimer = setTimeout(() => setSplashFading(true), 1600);
+        const hideTimer = setTimeout(() => setShowSplash(false), 2150);
+        return () => {
+          clearTimeout(fadeTimer);
+          clearTimeout(hideTimer);
+        };
+      }, []);
+
       // Built-In Reading Timer State (Book Detail Modal)
       const [timerSeconds, setTimerSeconds] = useState(0);
       const [isTimerRunning, setIsTimerRunning] = useState(false);
@@ -1725,6 +1738,36 @@
           className="min-h-screen w-full max-w-[430px] sm:max-w-2xl mx-auto relative overflow-x-hidden"
           style={{ paddingBottom: 'calc(8.5rem + env(safe-area-inset-bottom, 0px))' }}
         >
+          {/* Mobile-Only Splash Screen: akwụkwọ */}
+          {showSplash && (
+            <div
+              className={`sm:hidden fixed inset-0 z-[100] flex flex-col items-center justify-center transition-opacity duration-500 ${
+                splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
+              }`}
+              style={{ backgroundColor: readerThemePalette.bg }}
+            >
+              <div className="flex flex-col items-center gap-4 px-6 text-center">
+                <div className="scale-125 drop-shadow-[0_10px_28px_rgba(236,72,153,0.35)]">
+                  <ReaderAvatarMascot />
+                </div>
+                <div className="space-y-1 pt-2">
+                  <h1
+                    className="font-serif text-4xl font-bold tracking-wide"
+                    style={{ color: readerThemePalette.text }}
+                  >
+                    akwụkwọ
+                  </h1>
+                  <p
+                    className="text-xs uppercase tracking-[0.28em] opacity-70 font-medium"
+                    style={{ color: readerThemePalette.text }}
+                  >
+                    book • Igbo
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Toast Notification */}
           {toast && (
             <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#4f1e36] border border-[#f9a8d4]/50 text-white px-4 py-2.5 rounded-full text-xs font-semibold shadow-2xl flex items-center gap-2">
