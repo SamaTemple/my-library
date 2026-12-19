@@ -8,15 +8,20 @@
   <!-- iOS Home Screen & Standalone PWA Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="My Library" />
+  <meta name="apple-mobile-web-app-title" content="akwụkwọ" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#2a101d" />
 
-  <!-- Inline Data-URI SVG Favicon & Apple Touch Icon (Brown-skinned Reader Avatar) -->
+  <!-- Native iOS Instant Launch Splash Screen (iPhone 11 / XR: 828x1792 @2x) -->
   <link
-    rel="icon"
-    type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%232a101d'/%3E%3Ccircle cx='50' cy='40' r='22' fill='%232b1610'/%3E%3Ccircle cx='50' cy='44' r='17' fill='%238d5524'/%3E%3Cpath d='M24 72 C24 52 76 52 76 72 L76 86 L24 86 Z' fill='%23f9a8d4'/%3E%3Ccircle cx='42' cy='43' r='7.5' fill='none' stroke='%23fdf2f8' stroke-width='2.6'/%3E%3Ccircle cx='58' cy='43' r='7.5' fill='none' stroke='%23fdf2f8' stroke-width='2.6'/%3E%3Cline x1='49.5' y1='43' x2='50.5' y2='43' stroke='%23fdf2f8' stroke-width='2.4'/%3E%3Ccircle cx='42' cy='43' r='2.6' fill='%231e0f0a'/%3E%3Ccircle cx='58' cy='43' r='2.6' fill='%231e0f0a'/%3E%3Cpath d='M18 58 Q50 49 82 58 L82 90 Q50 81 18 90 Z' fill='%23ec4899'/%3E%3Cline x1='50' y1='54' x2='50' y2='86' stroke='%239d174d' stroke-width='2.5'/%3E%3C/svg%3E"
+    rel="apple-touch-startup-image"
+    media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='828' height='1792' viewBox='0 0 828 1792'%3E%3Crect width='828' height='1792' fill='%232a101d'/%3E%3Cg transform='translate(314,720) scale(2)'%3E%3Ccircle cx='50' cy='50' r='46' fill='%234f1e36' stroke='%23f9a8d4' stroke-width='2.5'/%3E%3Cpath d='M22 86 C22 52 78 52 78 86 Z' fill='%23f9a8d4'/%3E%3Ccircle cx='50' cy='39' r='22' fill='%232b1610'/%3E%3Ccircle cx='50' cy='45' r='19' fill='%238d5524'/%3E%3Ccircle cx='41' cy='44' r='9.5' fill='none' stroke='%23fdf2f8' stroke-width='2.8'/%3E%3Ccircle cx='59' cy='44' r='9.5' fill='none' stroke='%23fdf2f8' stroke-width='2.8'/%3E%3Ccircle cx='41' cy='44' r='3' fill='%231e0f0a'/%3E%3Ccircle cx='59' cy='44' r='3' fill='%231e0f0a'/%3E%3Cpath d='M16 58 Q50 48 84 58 L84 86 Q50 76 16 86 Z' fill='%23ec4899'/%3E%3Cline x1='50' y1='53' x2='50' y2='81' stroke='%239d174d' stroke-width='3'/%3E%3C/g%3E%3Ctext x='414' y='1005' text-anchor='middle' font-family='Georgia, serif' font-size='76' font-weight='700' fill='%23fdf2f8'%3Eakw%E1%BB%A5kw%E1%BB%8D%3C/text%3E%3C/svg%3E"
+  />
+  <!-- Fallback Native iOS Launch Image for other iPhone sizes -->
+  <link
+    rel="apple-touch-startup-image"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1170' height='2532' viewBox='0 0 1170 2532'%3E%3Crect width='1170' height='2532' fill='%232a101d'/%3E%3Cg transform='translate(460,1040) scale(2.5)'%3E%3Ccircle cx='50' cy='50' r='46' fill='%234f1e36' stroke='%23f9a8d4' stroke-width='2.5'/%3E%3Cpath d='M22 86 C22 52 78 52 78 86 Z' fill='%23f9a8d4'/%3E%3Ccircle cx='50' cy='39' r='22' fill='%232b1610'/%3E%3Ccircle cx='50' cy='45' r='19' fill='%238d5524'/%3E%3Ccircle cx='41' cy='44' r='9.5' fill='none' stroke='%23fdf2f8' stroke-width='2.8'/%3E%3Ccircle cx='59' cy='44' r='9.5' fill='none' stroke='%23fdf2f8' stroke-width='2.8'/%3E%3Ccircle cx='41' cy='44' r='3' fill='%231e0f0a'/%3E%3Ccircle cx='59' cy='44' r='3' fill='%231e0f0a'/%3E%3Cpath d='M16 58 Q50 48 84 58 L84 86 Q50 76 16 86 Z' fill='%23ec4899'/%3E%3Cline x1='50' y1='53' x2='50' y2='81' stroke='%239d174d' stroke-width='3'/%3E%3C/g%3E%3Ctext x='585' y='1385' text-anchor='middle' font-family='Georgia, serif' font-size='92' font-weight='700' fill='%23fdf2f8'%3Eakw%E1%BB%A5kw%E1%BB%8D%3C/text%3E%3C/svg%3E"
   />
   <link
     rel="apple-touch-icon"
@@ -1699,16 +1704,17 @@
       const handleAddJournalEntry = (e) => {
         e.preventDefault();
         if (!journalForm.reflection.trim()) return;
-        const targetBookId = journalForm.bookId || books[0]?.id || '';
+        const targetBookId = journalForm.bookId || '';
+        const bk = targetBookId ? books.find((b) => b.id === targetBookId) : null;
         const newEntry = {
           id: `jrnl-${Date.now()}`,
           bookId: targetBookId,
+          bookTitle: bk ? bk.title : '',
           date: journalForm.date || new Date().toISOString().split('T')[0],
           quote: journalForm.quote.trim(),
           reflection: journalForm.reflection.trim(),
         };
         setJournalEntries((prev) => [newEntry, ...prev]);
-        const bk = books.find((b) => b.id === targetBookId);
         logActivity(`Wrote journal reflection${bk ? ` on “${bk.title}”` : ''}`);
         showToast('Reflection saved');
         setJournalForm((f) => ({ ...f, quote: '', reflection: '' }));
@@ -2361,14 +2367,15 @@
                 ) : (
                   <div className="space-y-2.5">
                     {filteredJournal.map((entry) => {
-                      const bk = books.find((b) => b.id === entry.bookId);
+                      const bk = entry.bookId ? books.find((b) => b.id === entry.bookId) : null;
+                      const displayTitle = bk ? bk.title : entry.bookTitle || 'General Note';
                       return (
                         <div
                           key={entry.id}
                           className="theme-card rounded-2xl border p-4 space-y-1.5"
                         >
                           <div className="flex items-center justify-between text-[11px] text-[#f9a8d4]">
-                            <span className="font-bold">{bk ? bk.title : 'General Note'}</span>
+                            <span className="font-bold">{displayTitle}</span>
                             <span>{entry.date}</span>
                           </div>
                           {entry.quote && (
