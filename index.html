@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initaial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>My Library — Personal Bookshelf, Random Prompts &amp; Journal</title>
 
   <!-- iOS Home Screen & Standalone PWA Meta Tags -->
@@ -698,7 +698,23 @@
           }
           window.speechSynthesis.cancel();
           const utterance = new SpeechSynthesisUtterance(text);
-          utterance.rate = 0.98;
+          // Pick the most natural-sounding English voice available on the device
+          const voices = window.speechSynthesis.getVoices() || [];
+          const preferredNames = [
+            'samantha', 'karen', 'moira', 'tessa', 'serena', 'daniel',
+            'martha', 'arthur', 'natural', 'enhanced', 'premium', 'google us english', 'google uk english female'
+          ];
+          const bestVoice =
+            voices.find(
+              (v) =>
+                v.lang?.startsWith('en') &&
+                preferredNames.some((p) => v.name.toLowerCase().includes(p))
+            ) ||
+            voices.find((v) => v.lang?.startsWith('en-')) ||
+            voices[0];
+          if (bestVoice) utterance.voice = bestVoice;
+          utterance.rate = 0.94;
+          utterance.pitch = 1.02;
           utterance.onend = () => setIsReadingAloud(false);
           utterance.onerror = () => setIsReadingAloud(false);
           setIsReadingAloud(true);
@@ -824,43 +840,42 @@
         Math.round((liveMinutesToday / Math.max(1, dailyGoalMinutes)) * 100)
       );
 
-      const logReadingSession = (minutes, bookTitle = 'Daily reading session') => {
+      const logReadingSession = (minutes, bookTitle = 'General Reading') => {
+        const mins = Math.max(1, Number(minutes) || 1);
         const entry = {
-          id: `log-${Date.now()}`,
+          id: `rlog-${Date.now()}`,
           date: todayIso,
-          minutes: Math.max(1, Math.round(minutes)),
+          minutes: mins,
           bookTitle,
         };
         setReadingLogs((prev) => [entry, ...prev]);
-        logActivity(`Read “${bookTitle}” for ${entry.minutes} min`);
-        showToast(`Logged ${entry.minutes} min for today!`);
+        logActivity(`Read “${bookTitle}” for ${mins} min`);
+        showToast(`Logged ${mins} min of reading!`);
       };
 
       const calendarCells = useMemo(() => {
-        const { year, month } = calendarMonth;
-        const firstDay = new Date(year, month, 1).getDay();
-        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const firstDay = new Date(calendarMonth.year, calendarMonth.month, 1).getDay();
+        const daysInMonth = new Date(calendarMonth.year, calendarMonth.month + 1, 0).getDate();
         const cells = [];
         for (let i = 0; i < firstDay; i++) cells.push(null);
         for (let d = 1; d <= daysInMonth; d++) {
-          const mm = String(month + 1).padStart(2, '0');
-          const dd = String(d).padStart(2, '0');
-          cells.push(`${year}-${mm}-${dd}`);
+          cells.push(
+            `${calendarMonth.year}-${String(calendarMonth.month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+          );
         }
         return cells;
       }, [calendarMonth]);
 
-      // IndexedDB helper for storing DRM-free EPUB files locally
       const openEpubDB = () =>
         new Promise((resolve, reject) => {
-          const req = indexedDB.open('MyLibraryEpubsDB', 1);
+          const req = indexedDB.open('MyLibraryEpubDB', 1);
           req.onupgradeneeded = (e) => {
             const db = e.target.result;
             if (!db.objectStoreNames.contains('epubs')) {
               db.createObjectStore('epubs');
             }
           };
-          req.onsuccess = () => resolve(req.result);
+          req.onsuccess = (e) => resolve(e.target.result);
           req.onerror = () => reject(req.error);
         });
 
@@ -1031,6 +1046,7 @@
         }
       };
 
+      // Initialize & render the fullscreen EPUB reader
       useEffect(() => {
         if (!activeEpubBook || !epubViewerRef.current || !window.ePub) return;
         const container = epubViewerRef.current;
@@ -1042,31 +1058,68 @@
           height: '100%',
           flow: 'scrolled-doc',
           manager: 'default',
+          allowScriptedContent: true,
         });
 
         rendition.themes.default({
-          html: {
-            '-webkit-overflow-scrolling': 'touch',
-            'overflow-x': 'hidden',
-          },
           body: {
-            color: readerThemePalette.text,
-            background: readerThemePalette.bg,
-            'font-family': 'Georgia, serif',
-            'line-height': '1.7',
-            padding: '18px 18px 80px 18px',
-            margin: '0 auto',
-            'max-width': '680px',
-            'overflow-x': 'hidden',
+            background: `${readerThemePalette.bg} !important`,
+            color: `${readerThemePalette.text} !important`,
+            'font-family': 'Georgia, serif !important',
+            'line-height': '1.65 !important',
+            padding: '18px 18px 48px 18px !important',
           },
-          'p, span, div, li, h1, h2, h3': { color: `${readerThemePalette.text} !important` },
-          img: { 'max-width': '100%', height: 'auto' },
+          'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote': {
+            color: `${readerThemePalette.text} !important`,
+          },
+          a: {
+            color: '#f472b6 !important',
+          },
         });
         rendition.themes.fontSize(`${epubFontSize}%`);
 
-        // Tap anywhere on the chapter text to toggle the top/bottom reader bars
+        // Tap anywhere on the chapter text to toggle the top/bottom reader bars (works on desktop & iOS touch)
         rendition.on('click', () => {
           setShowReaderChrome((prev) => !prev);
+        });
+
+        let touchStartY = 0;
+        let touchStartX = 0;
+        let touchMoved = false;
+        rendition.hooks.content.register((contents) => {
+          const doc = contents.document;
+          if (!doc) return;
+          doc.addEventListener(
+            'touchstart',
+            (ev) => {
+              const t = ev.touches?.[0];
+              if (!t) return;
+              touchStartX = t.clientX;
+              touchStartY = t.clientY;
+              touchMoved = false;
+            },
+            { passive: true }
+          );
+          doc.addEventListener(
+            'touchmove',
+            (ev) => {
+              const t = ev.touches?.[0];
+              if (!t) return;
+              if (Math.abs(t.clientX - touchStartX) > 10 || Math.abs(t.clientY - touchStartY) > 10) {
+                touchMoved = true;
+              }
+            },
+            { passive: true }
+          );
+          doc.addEventListener(
+            'touchend',
+            () => {
+              if (!touchMoved) {
+                setShowReaderChrome((prev) => !prev);
+              }
+            },
+            { passive: true }
+          );
         });
 
         const savedCfi = localStorage.getItem(`epub_cfi_${activeEpubBook.book.id}`);
@@ -2353,14 +2406,15 @@
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   <button
                     onClick={toggleReadAloud}
-                    title="Read aloud"
-                    className={`px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                    title={isReadingAloud ? 'Stop reading aloud' : 'Read chapter aloud'}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition ${
                       isReadingAloud
                         ? 'pill-active text-white'
                         : 'bg-white/10 text-white hover:bg-white/20'
                     }`}
                   >
-                    {isReadingAloud ? '⏹ Stop' : '🔊 Read'}
+                    <Icon name={isReadingAloud ? 'Square' : 'Headphones'} size={14} />
+                    <span>{isReadingAloud ? 'Stop' : 'Listen'}</span>
                   </button>
                   <button
                     onClick={() => setEpubFontSize((s) => Math.max(80, s - 10))}
@@ -2398,6 +2452,21 @@
                   touchAction: 'pan-y',
                 }}
               />
+
+              {/* Subtle Floating Page Indicator (visible when borders are hidden) */}
+              {!showReaderChrome && (
+                <div
+                  className="fixed right-4 z-20 px-2.5 py-1 rounded-full text-[10px] font-semibold backdrop-blur-md pointer-events-none opacity-65"
+                  style={{
+                    bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
+                    backgroundColor: readerThemePalette.bar,
+                    color: readerThemePalette.text,
+                  }}
+                >
+                  Page {epubProgress.page}
+                  {epubProgress.totalPages > 0 ? ` / ${epubProgress.totalPages}` : ''} • {epubProgress.percent}%
+                </div>
+              )}
 
               {/* Bottom Reader Progress & Navigation Bar (toggles on tap) */}
               <div
