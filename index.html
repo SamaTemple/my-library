@@ -735,6 +735,18 @@
         chapterLeft: null,
         percent: 0,
       });
+
+      // Immersion Audiobook Player State & Refs
+      const [audioTargetBookId, setAudioTargetBookId] = useState(null);
+      const [activeAudioUrl, setActiveAudioUrl] = useState('');
+      const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+      const [audioCurrentTime, setAudioCurrentTime] = useState(0);
+      const [audioDuration, setAudioDuration] = useState(0);
+      const [audioSpeed, setAudioSpeed] = useState(1);
+      const [showAudioBar, setShowAudioBar] = useState(true);
+      const audioFileInputRef = useRef(null);
+      const audioElementRef = useRef(null);
+
       const epubViewerRef = useRef(null);
       const epubRenditionRef = useRef(null);
       const epubFileInputRef = useRef(null);
@@ -955,16 +967,118 @@
 
       const openEpubDB = () =>
         new Promise((resolve, reject) => {
-          const req = indexedDB.open('MyLibraryEpubDB', 1);
+          const req = indexedDB.open('MyLibraryEpubDB', 2);
           req.onupgradeneeded = (e) => {
             const db = e.target.result;
             if (!db.objectStoreNames.contains('epubs')) {
               db.createObjectStore('epubs');
             }
+            if (!db.objectStoreNames.contains('audiobooks')) {
+              db.createObjectStore('audiobooks');
+            }
           };
           req.onsuccess = (e) => resolve(e.target.result);
           req.onerror = () => reject(req.error);
         });
+
+      const saveAudioToDB = async (bookId, blob) => {
+        const db = await openEpubDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction('audiobooks', 'readwrite');
+          tx.objectStore('audiobooks').put(blob, bookId);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      };
+
+      const getAudioFromDB = async (bookId) => {
+        const db = await openEpubDB();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction('audiobooks', 'readonly');
+          const req = tx.objectStore('audiobooks').get(bookId);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      };
+
+      const handleAudioFileSelected = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const targetId = audioTargetBookId || activeEpubBook?.book?.id;
+        if (!targetId) return;
+        try {
+          await saveAudioToDB(targetId, file);
+          setBooks((prev) =>
+            prev.map((b) =>
+              b.id === targetId ? { ...b, hasAudio: true, audioName: file.name } : b
+            )
+          );
+          setSelectedBook((prev) =>
+            prev && prev.id === targetId
+              ? { ...prev, hasAudio: true, audioName: file.name }
+              : prev
+          );
+          if (activeEpubBook?.book?.id === targetId) {
+            if (activeAudioUrl) URL.revokeObjectURL(activeAudioUrl);
+            setActiveAudioUrl(URL.createObjectURL(file));
+            setShowAudioBar(true);
+          }
+          logActivity(`Attached audiobook “${file.name}”`);
+          showToast('Audiobook saved! Ready for immersion reading');
+        } catch {
+          showToast('Could not save audiobook file');
+        } finally {
+          e.target.value = '';
+          setAudioTargetBookId(null);
+        }
+      };
+
+      // Load attached audiobook automatically when opening a book in the EPUB reader
+      useEffect(() => {
+        let currentUrl = '';
+        if (!activeEpubBook?.book?.id) {
+          setActiveAudioUrl('');
+          setIsAudioPlaying(false);
+          setAudioCurrentTime(0);
+          setAudioDuration(0);
+          return;
+        }
+        getAudioFromDB(activeEpubBook.book.id)
+          .then((blob) => {
+            if (blob) {
+              currentUrl = URL.createObjectURL(blob);
+              setActiveAudioUrl(currentUrl);
+              setShowAudioBar(true);
+            } else {
+              setActiveAudioUrl('');
+            }
+          })
+          .catch(() => setActiveAudioUrl(''));
+
+        return () => {
+          if (currentUrl) URL.revokeObjectURL(currentUrl);
+        };
+      }, [activeEpubBook]);
+
+      const toggleAudioPlayback = () => {
+        const el = audioElementRef.current;
+        if (!el) return;
+        if (el.paused) {
+          stopReadAloud();
+          el.play().catch(() => showToast('Tap play again to start audio'));
+        } else {
+          el.pause();
+        }
+      };
+
+      const cycleAudioSpeed = () => {
+        const speeds = [1, 1.25, 1.5, 2];
+        const next = speeds[(speeds.indexOf(audioSpeed) + 1) % speeds.length];
+        setAudioSpeed(next);
+        if (audioElementRef.current) {
+          audioElementRef.current.playbackRate = next;
+        }
+      };
 
       const saveEpubToDB = async (bookId, arrayBuffer) => {
         const db = await openEpubDB();
@@ -1589,10 +1703,10 @@
               };
             }
           } else {
-            // Strictly filter for books first published from 2000 onward
+            // Strictly filter for books first published from 2015 onward
             const randomPage = Math.floor(Math.random() * 5) + 1;
             const searchQuery = encodeURIComponent(
-              `subject:${pickPrompt.slug.replace(/_/g, ' ')} first_publish_year:[2000 TO 2026]`
+              `subject:${pickPrompt.slug.replace(/_/g, ' ')} first_publish_year:[2015 TO 2026]`
             );
             const res = await fetch(
               `https://openlibrary.org/search.json?q=${searchQuery}&limit=40&page=${randomPage}`
@@ -1602,7 +1716,7 @@
               (d) =>
                 d.title &&
                 d.first_publish_year &&
-                Number(d.first_publish_year) >= 2000
+                Number(d.first_publish_year) >= 2015
             );
             if (modernDocs.length > 0) {
               const chosen = modernDocs[Math.floor(Math.random() * modernDocs.length)];
@@ -2527,6 +2641,25 @@
                 </div>
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   <button
+                    onClick={() => {
+                      if (activeAudioUrl) {
+                        setShowAudioBar((v) => !v);
+                      } else {
+                        setAudioTargetBookId(activeEpubBook.book?.id);
+                        audioFileInputRef.current?.click();
+                      }
+                    }}
+                    title={activeAudioUrl ? 'Show/Hide Audiobook Player' : 'Upload Audiobook'}
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 cursor-pointer transition ${
+                      activeAudioUrl && isAudioPlaying
+                        ? 'pill-active text-white'
+                        : 'bg-white/10 text-white hover:bg-white/20'
+                    }`}
+                  >
+                    <Icon name="Volume2" size={13} />
+                    <span>{activeAudioUrl ? 'Audio' : '+ Audio'}</span>
+                  </button>
+                  <button
                     onClick={handleToggleReadAloud}
                     title={isReadingAloud ? 'Stop Read Aloud' : 'Listen to Chapter'}
                     className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 cursor-pointer transition ${
@@ -2553,6 +2686,8 @@
                   <button
                     onClick={() => {
                       stopReadAloud();
+                      if (audioElementRef.current) audioElementRef.current.pause();
+                      setIsAudioPlaying(false);
                       setActiveEpubBook(null);
                       setShowReaderChrome(true);
                     }}
@@ -2601,6 +2736,59 @@
                   paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
                 }}
               >
+                {/* Immersion Audiobook Player */}
+                {activeAudioUrl && showAudioBar && (
+                  <div className="bg-black/25 border border-white/15 rounded-2xl px-3 py-2 flex items-center gap-2.5">
+                    <audio
+                      ref={audioElementRef}
+                      src={activeAudioUrl}
+                      onPlay={() => setIsAudioPlaying(true)}
+                      onPause={() => setIsAudioPlaying(false)}
+                      onTimeUpdate={(e) => setAudioCurrentTime(e.target.currentTime || 0)}
+                      onLoadedMetadata={(e) => {
+                        setAudioDuration(e.target.duration || 0);
+                        e.target.playbackRate = audioSpeed;
+                      }}
+                    />
+                    <button
+                      onClick={toggleAudioPlayback}
+                      className="w-8 h-8 rounded-full pill-active text-white flex items-center justify-center flex-shrink-0 cursor-pointer"
+                      aria-label={isAudioPlaying ? 'Pause audiobook' : 'Play audiobook'}
+                    >
+                      <Icon name={isAudioPlaying ? 'Pause' : 'Play'} size={14} />
+                    </button>
+                    <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                      <input
+                        type="range"
+                        min={0}
+                        max={audioDuration || 1}
+                        value={audioCurrentTime}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          setAudioCurrentTime(val);
+                          if (audioElementRef.current) {
+                            audioElementRef.current.currentTime = val;
+                          }
+                        }}
+                        className="w-full h-1 accent-[#ec4899] cursor-pointer"
+                      />
+                      <div
+                        className="flex justify-between text-[10px] opacity-75 font-mono"
+                        style={{ color: readerThemePalette.text }}
+                      >
+                        <span>{formatTimer(Math.floor(audioCurrentTime))}</span>
+                        <span>{formatTimer(Math.floor(audioDuration))}</span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={cycleAudioSpeed}
+                      className="px-2 py-1 rounded-full bg-white/10 text-white text-[10px] font-bold flex-shrink-0 cursor-pointer"
+                    >
+                      {audioSpeed}x
+                    </button>
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <div
                     className="flex items-center justify-between text-[11px] font-medium opacity-85"
@@ -2656,8 +2844,17 @@
             className="hidden"
           />
 
+          {/* Hidden Audiobook File Input */}
+          <input
+            ref={audioFileInputRef}
+            type="file"
+            accept="audio/*,.mp3,.m4a,.m4b,.wav,.ogg"
+            onChange={handleAudioFileSelected}
+            className="hidden"
+          />
+
           {/* =================================================================
-              BOOK DETAIL MODAL (READ EPUB, ATTACH EPUB, TIMER & PROGRESS)
+              BOOK DETAIL MODAL (READ EPUB, AUDIOBOOK, TIMER, PROGRESS & TAGS)
              ================================================================= */}
           {selectedBook && (
             <div
@@ -2671,11 +2868,8 @@
                 onClick={(e) => e.stopPropagation()}
                 className="theme-modal w-full max-w-md max-h-[88vh] overflow-y-auto rounded-3xl border p-5 space-y-4 shadow-2xl"
               >
-                <div className="flex items-start gap-4">
-                  <BookCover
-                    book={selectedBook}
-                    className="w-24 h-36 flex-shrink-0"
-                  />
+                <div className="flex gap-4">
+                  <BookCover book={selectedBook} className="w-24 h-36 flex-shrink-0" />
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="font-serif text-xl font-bold text-white leading-tight">
@@ -2686,19 +2880,19 @@
                           setIsTimerRunning(false);
                           setSelectedBook(null);
                         }}
-                        className="p-1.5 rounded-full bg-white/10 text-[#f9a8d4] hover:text-white cursor-pointer"
+                        className="p-1.5 rounded-full bg-white/10 text-[#f9a8d4] cursor-pointer"
                       >
                         <Icon name="X" size={16} />
                       </button>
                     </div>
                     <p className="text-xs text-[#f9a8d4]">{selectedBook.author}</p>
-                    <p className="text-[11px] text-[#fce7f3]/75 pt-1 line-clamp-4">
+                    <p className="text-xs text-[#fce7f3]/80 line-clamp-4 pt-1">
                       {selectedBook.summary}
                     </p>
                   </div>
                 </div>
 
-                {/* EPUB Actions */}
+                {/* EPUB & Audiobook Actions */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     onClick={() => handleOpenEpubReader(selectedBook)}
@@ -2716,6 +2910,20 @@
                   >
                     <Icon name="Upload" size={15} />
                     <span>{selectedBook.hasEpub ? 'Replace EPUB' : 'Attach EPUB'}</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAudioTargetBookId(selectedBook.id);
+                      audioFileInputRef.current?.click();
+                    }}
+                    className="col-span-2 py-2.5 px-3 rounded-2xl bg-[#4f1e36] border border-[#f9a8d4]/25 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Icon name="Headphones" size={15} />
+                    <span>
+                      {selectedBook.hasAudio
+                        ? `Replace Audiobook (${selectedBook.audioName || 'Saved'})`
+                        : 'Attach Audiobook for Immersion Reading (.mp3, .m4a, .m4b)'}
+                    </span>
                   </button>
                 </div>
 
