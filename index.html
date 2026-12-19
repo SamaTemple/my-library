@@ -1114,6 +1114,16 @@
         }
       };
 
+      const toggleAudioPlayback = () => {
+        const audio = audioElementRef.current;
+        if (!audio) return;
+        if (audio.paused) {
+          audio.play().catch(() => showToast('Tap again to start audio playback'));
+        } else {
+          audio.pause();
+        }
+      };
+
       const cycleAudioSpeed = () => {
         const speeds = [1, 1.25, 1.5, 2];
         const next = speeds[(speeds.indexOf(audioSpeed) + 1) % speeds.length];
