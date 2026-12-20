@@ -895,6 +895,32 @@
         );
       };
 
+      const handleDeleteBook = async (book) => {
+        if (!book) return;
+        setBooks((prev) => prev.filter((b) => b.id !== book.id));
+        setSelectedBook(null);
+        setIsBookTimerRunning(false);
+        try {
+          if (book.hasEpub) await deleteMediaBlob('epubs', book.id);
+          if (book.hasAudio) await deleteMediaBlob('audiobooks', book.id);
+        } catch {}
+        try {
+          localStorage.removeItem(`epub_cfi_${book.id}`);
+        } catch {}
+        setAudioProgressMap((prev) => {
+          const next = { ...prev };
+          delete next[book.id];
+          return next;
+        });
+        setAudioChaptersMap((prev) => {
+          const next = { ...prev };
+          delete next[book.id];
+          return next;
+        });
+        logActivity(`Removed "${book.title}" from library`);
+        showToast('Book removed');
+      };
+
       const handleExportJson = () => {
         const payload = { books, availableTags, journalEntries, promptHistory, activityHistory, exportedAt: new Date().toISOString() };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -2188,6 +2214,18 @@
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Delete Book Action */}
+                <div className="pt-2 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteBook(selectedBook)}
+                    className="w-full py-2.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 hover:text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                  >
+                    <Icon name="Trash2" size={14} />
+                    <span>Remove Book from Library</span>
+                  </button>
                 </div>
               </div>
             </div>
