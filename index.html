@@ -695,6 +695,7 @@
       const epubBookRef = useRef(null);
       const audioElRef = useRef(null);
       const lastTapToggleRef = useRef(0);
+      const outerTouchRef = useRef({ x: 0, y: 0, time: 0 });
       const seenMoodRecTitlesRef = useRef(new Set());
       const toastTimerRef = useRef(null);
 
@@ -1277,6 +1278,13 @@
             let touchStartTime = 0;
             let handledTouch = false;
 
+            const safeToggleControls = () => {
+              const now = Date.now();
+              if (now - lastTapToggleRef.current < 260) return;
+              lastTapToggleRef.current = now;
+              setReaderControlsVisible((v) => !v);
+            };
+
             const onTouchStart = (ev) => {
               const t = ev.touches && ev.touches[0];
               if (!t) return;
@@ -1307,7 +1315,7 @@
               // Tap gesture to hide/show reader borders & toolbars
               if (absX < 14 && absY < 14 && elapsed < 450) {
                 handledTouch = true;
-                setReaderControlsVisible((v) => !v);
+                safeToggleControls();
               }
             };
 
@@ -1317,7 +1325,7 @@
                 return;
               }
               if (ev.target && ev.target.closest && ev.target.closest('a, button, input, select')) return;
-              setReaderControlsVisible((v) => !v);
+              safeToggleControls();
             };
 
             rendition.on('touchstart', onTouchStart);
@@ -1455,6 +1463,28 @@
         if (now - lastTapToggleRef.current < 260) return;
         lastTapToggleRef.current = now;
         setReaderControlsVisible((v) => !v);
+      };
+
+      const handleReaderSurfaceTouchStart = (e) => {
+        const t = e.touches && e.touches[0];
+        if (!t) return;
+        outerTouchRef.current = { x: t.screenX, y: t.screenY, time: Date.now() };
+      };
+
+      const handleReaderSurfaceTouchEnd = (e) => {
+        if (e.target && e.target.closest && e.target.closest('a, button, input, select')) return;
+        const t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        const dx = t.screenX - outerTouchRef.current.x;
+        const dy = t.screenY - outerTouchRef.current.y;
+        const absX = Math.abs(dx);
+        const absY = Math.abs(dy);
+        const elapsed = Date.now() - outerTouchRef.current.time;
+
+        if (readerMode === 'swipe' && absX > 36 && absX > absY * 1.15 && elapsed < 700) {
+          if (dx < 0) renditionRef.current?.next();
+          else renditionRef.current?.prev();
+        }
       };
 
       // =========================================================================
@@ -2353,6 +2383,8 @@
                 className="flex-1 min-h-0 w-full relative overflow-y-auto overflow-x-hidden"
                 style={{ backgroundColor: readerThemePalette.bg, WebkitOverflowScrolling: 'touch' }}
                 onClick={handleReaderSurfaceTap}
+                onTouchStart={handleReaderSurfaceTouchStart}
+                onTouchEnd={handleReaderSurfaceTouchEnd}
               >
                 {readerLoading && (
                   <div className="absolute inset-0 flex items-center justify-center bg-[#2a101d]/80 text-white text-sm z-10">
