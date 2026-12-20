@@ -673,7 +673,6 @@
       const [readerControlsVisible, setReaderControlsVisible] = useState(true);
       const [readerLoading, setReaderLoading] = useState(false);
       const [readerFontSize, setReaderFontSize] = useState(110);
-      const [readerMode, setReaderMode] = useState(() => localStorage.getItem('my_library_v2_reader_mode') || 'scroll');
       const [isSpeaking, setIsSpeaking] = useState(false);
       const [audioUrl, setAudioUrl] = useState('');
       const [epubProgress, setEpubProgress] = useState({ page: 1, totalPages: 0, percent: 0 });
@@ -695,7 +694,6 @@
       const epubBookRef = useRef(null);
       const audioElRef = useRef(null);
       const lastTapToggleRef = useRef(0);
-      const outerTouchRef = useRef({ x: 0, y: 0, time: 0 });
       const seenMoodRecTitlesRef = useRef(new Set());
       const toastTimerRef = useRef(null);
 
@@ -726,7 +724,6 @@
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.READING_LOGS, JSON.stringify(readingLogs)); }, [readingLogs]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.AUDIO_PROGRESS, JSON.stringify(audioProgressMap)); }, [audioProgressMap]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.AUDIO_CHAPTERS, JSON.stringify(audioChaptersMap)); }, [audioChaptersMap]);
-      useEffect(() => { localStorage.setItem('my_library_v2_reader_mode', readerMode); }, [readerMode]);
       // Reading timer tick
       useEffect(() => {
         if (!isGoalTimerRunning) return;
@@ -1223,8 +1220,7 @@
       // =========================================================================
       // EPUB READER, READ ALOUD & IMMERSION AUDIOBOOK
       // =========================================================================
-      const openReader = async (book, modeOverride) => {
-        const activeMode = modeOverride || readerMode;
+      const openReader = async (book) => {
         const nowTs = Date.now();
         setBooks((prev) => prev.map((b) => (b.id === book.id ? { ...b, lastOpened: nowTs } : b)));
         setReaderBook({ ...book, lastOpened: nowTs });
@@ -1241,28 +1237,24 @@
             const rendition = eBook.renderTo(readerContainerRef.current, {
               width: '100%',
               height: '100%',
-              flow: activeMode === 'swipe' ? 'paginated' : 'scrolled-doc',
-              manager: activeMode === 'swipe' ? 'default' : 'continuous',
-              spread: 'none',
+              flow: 'scrolled-doc',
+              manager: 'default',
+              allowScriptedContent: true,
             });
             renditionRef.current = rendition;
             rendition.themes.default({
-              html: {
-                width: '100% !important',
-                overflowX: 'hidden !important',
-                touchAction: activeMode === 'swipe' ? 'pan-y !important' : 'auto !important',
-              },
               body: {
                 background: `${readerThemePalette.bg} !important`,
                 color: `${readerThemePalette.text} !important`,
-                padding: '20px 16px 64px 16px !important',
+                'font-family': 'Georgia, serif !important',
+                'line-height': '1.65 !important',
+                padding: '18px 18px 48px 18px !important',
                 margin: '0 auto !important',
                 maxWidth: '100% !important',
                 boxSizing: 'border-box !important',
                 overflowWrap: 'break-word !important',
                 cursor: 'pointer !important',
                 WebkitTapHighlightColor: 'transparent !important',
-                touchAction: activeMode === 'swipe' ? 'pan-y !important' : 'auto !important',
               },
               'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote': {
                 color: `${readerThemePalette.text} !important`,
@@ -1276,72 +1268,66 @@
             });
             rendition.themes.fontSize(`${readerFontSize}%`);
 
-            // Bind reliable tap-to-toggle & swipe-to-turn-page inside every rendered EPUB iframe
-            let touchStartX = 0;
-            let touchStartY = 0;
-            let touchStartTime = 0;
-            let handledTouch = false;
-
+            // Single smooth tap-to-hide handler (debounced, ignores scrolling)
             const safeToggleControls = () => {
               const now = Date.now();
-              if (now - lastTapToggleRef.current < 260) return;
+              if (now - lastTapToggleRef.current < 280) return;
               lastTapToggleRef.current = now;
               setReaderControlsVisible((v) => !v);
             };
 
-            const onTouchStart = (ev) => {
-              const t = ev.touches && ev.touches[0];
-              if (!t) return;
-              touchStartX = t.clientX;
-              touchStartY = t.clientY;
-              touchStartTime = Date.now();
-              handledTouch = false;
-            };
-
-            const onTouchEnd = (ev) => {
-              if (ev.target && ev.target.closest && ev.target.closest('a, button, input, select')) return;
-              const t = ev.changedTouches && ev.changedTouches[0];
-              if (!t) return;
-              const dx = t.clientX - touchStartX;
-              const dy = t.clientY - touchStartY;
-              const absX = Math.abs(dx);
-              const absY = Math.abs(dy);
-              const elapsed = Date.now() - touchStartTime;
-
-              // Swipe gesture (works cleanly in Swipe mode)
-              if (activeMode === 'swipe' && absX > 30 && absX > absY * 1.1 && elapsed < 750) {
-                handledTouch = true;
-                if (dx < 0) rendition.next();
-                else rendition.prev();
-                return;
-              }
-
-              // Tap gesture to hide/show reader borders & toolbars
-              if (absX < 18 && absY < 18 && elapsed < 500) {
-                handledTouch = true;
-                safeToggleControls();
-              }
-            };
-
-            const onClick = (ev) => {
-              if (handledTouch) {
-                handledTouch = false;
-                return;
-              }
-              if (ev.target && ev.target.closest && ev.target.closest('a, button, input, select')) return;
-              safeToggleControls();
-            };
-
-            rendition.on('touchstart', onTouchStart);
-            rendition.on('touchend', onTouchEnd);
-            rendition.on('click', onClick);
+            let touchStartY = 0;
+            let touchStartX = 0;
+            let touchMoved = false;
+            let touchStartTime = 0;
 
             rendition.hooks.content.register((contents) => {
               const doc = contents.document;
               if (!doc) return;
-              doc.addEventListener('touchstart', onTouchStart, { passive: true });
-              doc.addEventListener('touchend', onTouchEnd, { passive: true });
-              doc.addEventListener('click', onClick);
+
+              doc.addEventListener(
+                'touchstart',
+                (ev) => {
+                  const t = ev.touches?.[0];
+                  if (!t) return;
+                  touchStartX = t.clientX;
+                  touchStartY = t.clientY;
+                  touchStartTime = Date.now();
+                  touchMoved = false;
+                },
+                { passive: true }
+              );
+
+              doc.addEventListener(
+                'touchmove',
+                (ev) => {
+                  const t = ev.touches?.[0];
+                  if (!t) return;
+                  if (Math.abs(t.clientX - touchStartX) > 12 || Math.abs(t.clientY - touchStartY) > 12) {
+                    touchMoved = true;
+                  }
+                },
+                { passive: true }
+              );
+
+              doc.addEventListener(
+                'touchend',
+                (ev) => {
+                  const elapsed = Date.now() - touchStartTime;
+                  const targetTag = ev.target?.tagName?.toLowerCase();
+                  if (!touchMoved && elapsed < 350 && targetTag !== 'a') {
+                    safeToggleControls();
+                  }
+                },
+                { passive: true }
+              );
+
+              doc.addEventListener('click', (ev) => {
+                const targetTag = ev.target?.tagName?.toLowerCase();
+                if (targetTag !== 'a') {
+                  safeToggleControls();
+                }
+              });
             });
 
             const savedCfi = localStorage.getItem(`epub_cfi_${book.id}`);
@@ -1464,36 +1450,9 @@
 
       const handleReaderSurfaceTap = () => {
         const now = Date.now();
-        if (now - lastTapToggleRef.current < 260) return;
+        if (now - lastTapToggleRef.current < 280) return;
         lastTapToggleRef.current = now;
         setReaderControlsVisible((v) => !v);
-      };
-
-      const handleReaderSurfaceTouchStart = (e) => {
-        const t = e.touches && e.touches[0];
-        if (!t) return;
-        outerTouchRef.current = { x: t.clientX, y: t.clientY, time: Date.now() };
-      };
-
-      const handleReaderSurfaceTouchEnd = (e) => {
-        if (e.target && e.target.closest && e.target.closest('a, button, input, select')) return;
-        const t = e.changedTouches && e.changedTouches[0];
-        if (!t) return;
-        const dx = t.clientX - outerTouchRef.current.x;
-        const dy = t.clientY - outerTouchRef.current.y;
-        const absX = Math.abs(dx);
-        const absY = Math.abs(dy);
-        const elapsed = Date.now() - outerTouchRef.current.time;
-
-        if (readerMode === 'swipe' && absX > 30 && absX > absY * 1.1 && elapsed < 750) {
-          if (dx < 0) renditionRef.current?.next();
-          else renditionRef.current?.prev();
-          return;
-        }
-
-        if (absX < 18 && absY < 18 && elapsed < 500) {
-          handleReaderSurfaceTap();
-        }
       };
 
       // =========================================================================
@@ -2354,17 +2313,6 @@
                   <div className="flex items-center gap-1.5 flex-shrink-0">
                     <button
                       type="button"
-                      onClick={() => {
-                        const nextMode = readerMode === 'scroll' ? 'swipe' : 'scroll';
-                        setReaderMode(nextMode);
-                        openReader(readerBook, nextMode);
-                      }}
-                      className="px-2 py-1 rounded-full bg-white/10 text-[#f9a8d4] text-[11px] font-bold whitespace-nowrap cursor-pointer"
-                    >
-                      {readerMode === 'scroll' ? 'Swipe' : 'Scroll'}
-                    </button>
-                    <button
-                      type="button"
                       onClick={toggleReadAloud}
                       className={`px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
                         isSpeaking ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4]'
@@ -2392,8 +2340,6 @@
                 className="flex-1 min-h-0 w-full relative overflow-y-auto overflow-x-hidden"
                 style={{ backgroundColor: readerThemePalette.bg, WebkitOverflowScrolling: 'touch' }}
                 onClick={handleReaderSurfaceTap}
-                onTouchStart={handleReaderSurfaceTouchStart}
-                onTouchEnd={handleReaderSurfaceTouchEnd}
               >
                 {readerLoading && (
                   <div className="absolute inset-0 flex items-center justify-center bg-[#2a101d]/80 text-white text-sm z-10">
@@ -2401,15 +2347,6 @@
                   </div>
                 )}
                 <div ref={readerContainerRef} className="w-full h-full" />
-                {readerMode === 'swipe' && (
-                  <div
-                    className="absolute inset-0 z-10"
-                    style={{ touchAction: 'none', background: 'transparent' }}
-                    onTouchStart={handleReaderSurfaceTouchStart}
-                    onTouchEnd={handleReaderSurfaceTouchEnd}
-                    onClick={handleReaderSurfaceTap}
-                  />
-                )}
               </div>
 
               {/* Immersion Audiobook Player */}
