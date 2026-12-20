@@ -420,6 +420,13 @@
     ];
     // Simple, crisp reading prompts paired with Open Library subjects
     const SIMPLE_PROMPTS = [
+      { slug: 'african_literature', label: 'A book by an African author', tag: '📚 Classics' },
+      { slug: 'black_authors', label: 'A book by a Black author', tag: '🌙 Cozy' },
+      { slug: 'islamic_fiction', label: 'A book by a Muslim author', tag: '🌙 Cozy' },
+      { slug: 'lgbtq', label: 'A book by a queer author', tag: '✨ Fantasy' },
+      { slug: 'asian_literature', label: 'A book by an Asian author', tag: '🌙 Cozy' },
+      { slug: 'latin_american_literature', label: 'A book by a Latin American author', tag: '🏖️ Beach reads' },
+      { slug: 'indigenous_authors', label: 'A book by an Indigenous author', tag: '📚 Classics' },
       { slug: 'science_fiction', label: 'A book set in the near future', tag: '✨ Fantasy' },
       { slug: 'horror', label: 'A horror book', tag: '🔪 Mystery' },
       { slug: 'mystery', label: 'A mystery with a twist ending', tag: '🔪 Mystery' },
@@ -429,7 +436,6 @@
       { slug: 'classic_literature', label: 'A classic you have never read', tag: '📚 Classics' },
       { slug: 'biography', label: 'A biography or memoir', tag: '🌙 Cozy' },
       { slug: 'poetry', label: 'A book of poetry', tag: '🌙 Cozy' },
-      { slug: 'thriller', label: 'A book by a debut author', tag: '🔪 Mystery' },
       { slug: 'travel', label: 'A book set in a country you want to visit', tag: '🏖️ Beach reads' },
       { slug: 'short_stories', label: 'A collection of short stories', tag: '🌙 Cozy' },
       { slug: 'folklore', label: 'A retelling of a myth or fairy tale', tag: '✨ Fantasy' },
@@ -703,6 +709,8 @@
       const [showAddTagInput, setShowAddTagInput] = useState(false);
       const [newTagInput, setNewTagInput] = useState('');
       const [selectedBook, setSelectedBook] = useState(null);
+      const [expandBookSummary, setExpandBookSummary] = useState(false);
+      const [expandPromptSummary, setExpandPromptSummary] = useState(false);
       const [isAddModalOpen, setIsAddModalOpen] = useState(false);
       const [toast, setToast] = useState('');
 
@@ -754,7 +762,57 @@
       const epubViewerRef = useRef(null);
       const epubRenditionRef = useRef(null);
       const epubFileInputRef = useRef(null);
+      const fileInputRef = useRef(null);
       const lastChromeToggleRef = useRef(0);
+
+      const showToast = (msg) => {
+        setToast(msg);
+        setTimeout(() => {
+          setToast((cur) => (cur === msg ? '' : cur));
+        }, 2800);
+      };
+
+      const logActivity = (message) => {
+        const entry = {
+          id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          message,
+          timestamp: new Date().toISOString(),
+        };
+        setActivityHistory((prev) => [entry, ...prev].slice(0, 60));
+      };
+
+      const filteredBooks = useMemo(() => {
+        return books.filter((b) => {
+          const matchesStatus = statusFilter === 'all' || b.status === statusFilter;
+          const matchesTag = !activeTagFilter || (b.tags || []).includes(activeTagFilter);
+          return matchesStatus && matchesTag;
+        });
+      }, [books, statusFilter, activeTagFilter]);
+
+      const shelfRows = useMemo(() => {
+        const trinkets = [
+          { type: 'trinket', id: 'tr-puppy', comp: <FramedPuppyTrinket /> },
+          { type: 'trinket', id: 'tr-lamp', comp: <SaltLampTrinket /> },
+          { type: 'trinket', id: 'tr-bust', comp: <MarbleBustTrinket /> },
+          { type: 'trinket', id: 'tr-detective', comp: <DetectiveSilhouetteTrinket /> },
+        ];
+        if (filteredBooks.length === 0) {
+          return [[trinkets[0], trinkets[1]], [trinkets[2], trinkets[3]]];
+        }
+        const rows = [];
+        const items = filteredBooks.map((book) => ({ type: 'book', book }));
+        let tIdx = 0;
+        for (let i = 0; i < items.length; i += 3) {
+          const chunk = items.slice(i, i + 3);
+          if (chunk.length < 3 && tIdx < trinkets.length) {
+            chunk.push(trinkets[tIdx++]);
+          }
+          rows.push(chunk);
+        }
+        return rows;
+      }, [filteredBooks]);
+
+      const filteredJournal = useMemo(() => journalEntries, [journalEntries]);
 
       const toggleReaderChrome = () => {
         const now = Date.now();
@@ -1460,179 +1518,67 @@
       const [currentPrompt, setCurrentPrompt] = useState(null);
       const [isShufflingPrompt, setIsShufflingPrompt] = useState(false);
 
-      // Journal State
-      const [journalForm, setJournalForm] = useState({
-        bookId: '',
-        date: new Date().toISOString().split('T')[0],
-        quote: '',
-        reflection: '',
-      });
-      const [journalSearch, setJournalSearch] = useState('');
-      const [journalBookFilter, setJournalBookFilter] = useState('all');
+      // Mood & Read-Alike Recommendations State
+      const [recMood, setRecMood] = useState('cozy');
+      const [recBaseBookId, setRecBaseBookId] = useState('');
+      const [moodRecs, setMoodRecs] = useState([]);
+      const [isFetchingMoodRecs, setIsFetchingMoodRecs] = useState(false);
 
-      const fileInputRef = useRef(null);
+      const MOOD_OPTIONS = [
+        { id: 'cozy', label: 'Cozy & Warm', query: 'cozy fiction' },
+        { id: 'dark', label: 'Dark & Twisty', query: 'psychological thriller' },
+        { id: 'romantic', label: 'Romantic & Tender', query: 'contemporary romance' },
+        { id: 'magical', label: 'Magical & Escapist', query: 'fantasy fiction' },
+        { id: 'literary', label: 'Thoughtful & Literary', query: 'literary fiction' },
+        { id: 'gripping', label: 'Fast-Paced', query: 'mystery suspense' },
+      ];
 
-      // Toast & Activity Logger
-      const showToast = (msg) => {
-        setToast(msg);
-        setTimeout(() => setToast(''), 2800);
-      };
-
-      const logActivity = (message) => {
-        const entry = {
-          id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          message,
-          timestamp: new Date().toISOString(),
-        };
-        setActivityHistory((prev) => [entry, ...prev].slice(0, 150));
-      };
-
-      // Filtered Books
-      const filteredBooks = useMemo(() => {
-        return books.filter((b) => {
-          const matchesStatus = statusFilter === 'all' || b.status === statusFilter;
-          const matchesTag = !activeTagFilter || (b.tags || []).includes(activeTagFilter);
-          return matchesStatus && matchesTag;
-        });
-      }, [books, statusFilter, activeTagFilter]);
-
-      // Build Wooden Bookshelf Rows with Cozy Decor
-      const shelfRows = useMemo(() => {
-        const trinkets = [
-          { type: 'trinket', id: 'tr-puppy', comp: <FramedPuppyTrinket /> },
-          { type: 'trinket', id: 'tr-salt', comp: <SaltLampTrinket /> },
-          { type: 'trinket', id: 'tr-bust', comp: <MarbleBustTrinket /> },
-          { type: 'trinket', id: 'tr-detective', comp: <DetectiveSilhouetteTrinket /> },
-        ];
-
-        const rows = [];
-        const booksCopy = [...filteredBooks];
-        let rowIdx = 0;
-
-        while (booksCopy.length > 0 || rowIdx === 0) {
-          const rowItems = [];
-          const chunk = booksCopy.splice(0, 3);
-          const trinket = trinkets[rowIdx % trinkets.length];
-
-          if (rowIdx % 2 === 0) {
-            rowItems.push(trinket);
-            chunk.forEach((b) => rowItems.push({ type: 'book', book: b }));
-          } else {
-            chunk.forEach((b) => rowItems.push({ type: 'book', book: b }));
-            rowItems.push(trinket);
-          }
-
-          rows.push(rowItems);
-          rowIdx++;
-          if (booksCopy.length === 0) break;
-        }
-
-        return rows;
-      }, [filteredBooks]);
-
-      // Library Stats
-      const stats = useMemo(() => {
-        const pages = books.reduce(
-          (sum, b) =>
-            sum + (b.status === 'finished' ? Number(b.totalPages) || 0 : Number(b.currentPage) || 0),
-          0
-        );
-        const reading = books.filter((b) => b.status === 'reading').length;
-        const promptsDone = promptHistory.filter((p) => p.completed).length;
-        return { pages, reading, promptsDone };
-      }, [books, promptHistory]);
-
-      // Filtered Journal Entries
-      const filteredJournal = useMemo(() => {
-        return journalEntries.filter((entry) => {
-          const matchesBook =
-            journalBookFilter === 'all' || entry.bookId === journalBookFilter;
-          const q = journalSearch.toLowerCase().trim();
-          const bk = books.find((b) => b.id === entry.bookId);
-          const matchesSearch =
-            !q ||
-            entry.reflection.toLowerCase().includes(q) ||
-            (entry.quote && entry.quote.toLowerCase().includes(q)) ||
-            (bk && bk.title.toLowerCase().includes(q));
-          return matchesBook && matchesSearch;
-        });
-      }, [journalEntries, journalBookFilter, journalSearch, books]);
-
-      // Dual Live Search: Google Books + Open Library
-      const runLiveSearch = async (query) => {
-        const q = (query || '').trim();
-        if (q.length < 2) {
-          setSearchResults([]);
-          return;
-        }
-        setIsSearching(true);
+      const fetchMoodRecommendations = async (overrideMode = 'mood') => {
+        setIsFetchingMoodRecs(true);
         try {
-          const [gbRes, olRes] = await Promise.allSettled([
-            fetch(
-              `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=8`
-            ).then((r) => r.json()),
-            fetch(
-              `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=8`
-            ).then((r) => r.json()),
-          ]);
-
-          const combined = [];
-          const seen = new Set();
-
-          if (gbRes.status === 'fulfilled' && Array.isArray(gbRes.value?.items)) {
-            gbRes.value.items.forEach((item) => {
-              const info = item.volumeInfo || {};
-              const title = info.title || '';
-              if (!title) return;
-              const author = info.authors?.[0] || 'Unknown Author';
-              const key = `${title.toLowerCase()}|${author.toLowerCase()}`;
-              if (seen.has(key)) return;
-              seen.add(key);
-
-              const thumb = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || '';
-              combined.push({
-                id: `gb-${item.id}`,
-                source: 'Google Books',
-                title,
-                author,
-                year: (info.publishedDate || '').slice(0, 4),
-                coverUrl: thumb ? thumb.replace(/^http:/, 'https:') : '',
-                pages: info.pageCount || 320,
-                genre: info.categories?.[0] || 'General',
-                summary: info.description || '',
-              });
-            });
+          let searchStr = '';
+          if (overrideMode === 'book' && recBaseBookId) {
+            const base = books.find((b) => b.id === recBaseBookId);
+            const topic = base?.genre && base.genre !== 'EPUB' && base.genre !== 'Custom'
+              ? base.genre
+              : base?.author || 'literary fiction';
+            searchStr = `${topic} first_publish_year:[2015 TO 2026]`;
+          } else {
+            const moodObj = MOOD_OPTIONS.find((m) => m.id === recMood) || MOOD_OPTIONS[0];
+            searchStr = `subject:${moodObj.query} first_publish_year:[2015 TO 2026]`;
           }
 
-          if (olRes.status === 'fulfilled' && Array.isArray(olRes.value?.docs)) {
-            olRes.value.docs.forEach((doc) => {
-              const title = doc.title || '';
-              if (!title) return;
-              const author = doc.author_name?.[0] || 'Unknown Author';
-              const key = `${title.toLowerCase()}|${author.toLowerCase()}`;
-              if (seen.has(key)) return;
-              seen.add(key);
+          const randomPage = Math.floor(Math.random() * 3) + 1;
+          const res = await fetch(
+            `https://openlibrary.org/search.json?q=${encodeURIComponent(searchStr)}&limit=12&page=${randomPage}`
+          );
+          const data = await res.json();
+          const docs = (data.docs || []).filter(
+            (d) =>
+              d.title &&
+              d.first_publish_year &&
+              Number(d.first_publish_year) >= 2015 &&
+              !books.some((b) => b.title.toLowerCase() === d.title.toLowerCase())
+          );
 
-              combined.push({
-                id: `ol-${doc.key}`,
-                source: 'Open Library',
-                olKey: doc.key,
-                title,
-                author,
-                year: doc.first_publish_year || '',
-                coverUrl: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : '',
-                pages: doc.number_of_pages_median || 320,
-                genre: doc.subject?.[0] || 'General',
-                summary: '',
-              });
-            });
-          }
-
-          setSearchResults(combined);
+          const picks = docs.slice(0, 4).map((d, i) => ({
+            id: `mrec-${Date.now()}-${i}`,
+            title: d.title,
+            author: d.author_name?.[0] || 'Unknown Author',
+            year: d.first_publish_year,
+            coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : '',
+            genre: overrideMode === 'book' ? 'Read-Alike' : (MOOD_OPTIONS.find((m) => m.id === recMood)?.label || 'Pick'),
+            summary: 'Suggested from Open Library based on your reading vibe.',
+            totalPages: d.number_of_pages_median || 320,
+            accentColor: FALLBACK_COLORS[(books.length + i) % FALLBACK_COLORS.length],
+            tags: [],
+          }));
+          setMoodRecs(picks);
+          if (picks.length === 0) showToast('No new matches found — try again');
         } catch {
-          showToast('Could not reach book search right now');
+          showToast('Could not fetch recommendations right now');
         } finally {
-          setIsSearching(false);
+          setIsFetchingMoodRecs(false);
         }
       };
 
@@ -2120,7 +2066,10 @@
                             <BookCover
                               book={item.book}
                               isShelf
-                              onClick={() => setSelectedBook(item.book)}
+                              onClick={() => {
+                                setExpandBookSummary(false);
+                                setSelectedBook(item.book);
+                              }}
                               className={`w-[86px] sm:w-[100px] ${
                                 idx % 2 === 0 ? 'h-[132px] sm:h-[148px]' : 'h-[140px] sm:h-[158px]'
                               }`}
@@ -2177,28 +2126,29 @@
                 <div>
                   <h1 className="font-serif text-3xl font-bold text-white">Random Prompts</h1>
                   <p className="text-sm text-[#f9a8d4] mt-0.5">
-                    Live recommendations fetched directly from Open Library
+                    Diverse book discovery
                   </p>
                 </div>
                 <ReaderAvatarMascot />
               </header>
 
               <div className="bg-[#4f1e36]/85 border border-[#f9a8d4]/25 rounded-3xl p-6 shadow-2xl space-y-6">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-[#fce7f3] bg-[#ec4899]/30 px-3 py-1 rounded-full">
-                    ✨ Live Discovery Prompt
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-bold uppercase tracking-widest text-[#fce7f3] bg-[#ec4899]/30 px-3 py-1.5 rounded-full">
+                    <Icon name="Sparkles" size={13} />
+                    <span>Discovery</span>
                   </span>
                   <button
                     onClick={generateRandomPrompt}
                     disabled={isShufflingPrompt}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full pill-active text-xs font-bold text-white cursor-pointer hover:opacity-95 transition disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap px-4 py-2 rounded-full pill-active text-xs font-bold text-white cursor-pointer hover:opacity-95 transition disabled:opacity-60"
                   >
                     <Icon
                       name="Shuffle"
                       size={14}
                       className={isShufflingPrompt ? 'animate-spin' : ''}
                     />
-                    <span>{isShufflingPrompt ? 'Fetching...' : 'Shuffle Another'}</span>
+                    <span>{isShufflingPrompt ? 'Fetching...' : 'Shuffle'}</span>
                   </button>
                 </div>
 
@@ -2231,9 +2181,22 @@
                           by {currentPrompt.rec.author}{' '}
                           {currentPrompt.rec.year ? `• ${currentPrompt.rec.year}` : ''}
                         </p>
-                        <p className="text-xs sm:text-sm text-[#fce7f3]/90 leading-relaxed pt-1 line-clamp-5">
+                        <p
+                          className={`text-xs sm:text-sm text-[#fce7f3]/90 leading-relaxed pt-1 ${
+                            expandPromptSummary ? '' : 'line-clamp-5'
+                          }`}
+                        >
                           {currentPrompt.rec.summary}
                         </p>
+                        {(currentPrompt.rec.summary || '').length > 160 && (
+                          <button
+                            type="button"
+                            onClick={() => setExpandPromptSummary((v) => !v)}
+                            className="text-[11px] font-bold text-[#f9a8d4] hover:text-white underline cursor-pointer"
+                          >
+                            {expandPromptSummary ? 'Show less' : 'Read more'}
+                          </button>
+                        )}
                         <p className="text-[11px] italic text-[#f472b6] pt-0.5">
                           {currentPrompt.rec.whyItFits}
                         </p>
@@ -2261,268 +2224,100 @@
                 )}
               </div>
 
-              <div className="space-y-3">
-                <h2 className="text-lg font-bold text-white">
-                  Prompt History ({promptHistory.length})
+              {/* Mood & Read-Alike Recommendations */}
+              <div className="theme-card border rounded-3xl p-5 space-y-4 shadow-xl">
+                <h2 className="font-serif text-xl font-bold text-white">
+                  Recommended for You
                 </h2>
-                {promptHistory.length === 0 ? (
-                  <div className="bg-[#4f1e36]/50 border border-[#f9a8d4]/15 rounded-2xl p-6 text-center text-xs text-[#f9a8d4]/80">
-                    Every random prompt you draw and complete will be saved here in your browser.
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {promptHistory.map((cp) => (
-                      <div
-                        key={cp.id}
-                        className="bg-[#4f1e36]/75 border border-[#f9a8d4]/20 rounded-2xl p-4 flex items-center justify-between gap-3"
+
+                {/* By Mood */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {MOOD_OPTIONS.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setRecMood(m.id)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition ${
+                          recMood === m.id
+                            ? 'pill-active text-white border-transparent'
+                            : 'bg-white/5 border-[#f9a8d4]/20 text-[#fce7f3]'
+                        }`}
                       >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-white truncate">
-                            “{cp.text}”
-                          </p>
-                          <p className="text-xs text-[#f9a8d4]/80 truncate">
-                            {cp.rec?.title} • {cp.date}
-                          </p>
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isFetchingMoodRecs}
+                    onClick={() => fetchMoodRecommendations('mood')}
+                    className="w-full py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {isFetchingMoodRecs ? 'Finding books...' : 'Pick by Mood'}
+                  </button>
+                </div>
+
+                {/* By Past or Current Book */}
+                {books.length > 0 && (
+                  <div className="pt-3 border-t border-white/10 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={recBaseBookId}
+                        onChange={(e) => setRecBaseBookId(e.target.value)}
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
+                      >
+                        <option value="">Choose a book from your shelf...</option>
+                        {books.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.title}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={!recBaseBookId || isFetchingMoodRecs}
+                        onClick={() => fetchMoodRecommendations('book')}
+                        className="px-4 py-2 rounded-xl bg-[#642845] hover:bg-[#783053] text-white text-xs font-bold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      >
+                        Similar
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {moodRecs.length > 0 && (
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    {moodRecs.map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="bg-[#2a101d]/80 border border-[#f9a8d4]/15 rounded-2xl p-2.5 flex flex-col gap-2"
+                      >
+                        <div className="flex gap-2.5">
+                          <BookCover book={rec} className="w-12 h-18 flex-shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-serif text-xs font-bold text-white leading-tight line-clamp-2">
+                              {rec.title}
+                            </p>
+                            <p className="text-[10px] text-[#f9a8d4] truncate mt-0.5">
+                              {rec.author}
+                            </p>
+                            <p className="text-[10px] text-white/60">{rec.year}</p>
+                          </div>
                         </div>
-                        {cp.completed && (
-                          <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#ec4899]/30 text-[#fce7f3]">
-                            Done
-                          </span>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleAddRecommendationToShelf(rec)}
+                          className="w-full py-1.5 rounded-xl bg-white/10 hover:bg-[#ec4899] text-white text-[11px] font-bold cursor-pointer transition"
+                        >
+                          + Add
+                        </button>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-            </div>
-          )}
 
-          {/* =================================================================
-              TAB: JOURNAL (DAILY GOAL, CALENDAR & THOUGHTS COMPOSER)
-             ================================================================= */}
-          {activeTab === 'journal' && (
-            <div
-              className="px-4 space-y-5"
-              style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))' }}
-            >
-              <header className="flex items-start justify-between">
-                <div>
-                  <h1 className="font-serif text-3xl font-bold text-white">Journal</h1>
-                  <p className="text-sm text-[#f9a8d4] mt-0.5">
-                    Daily goals, reading calendar &amp; reflections
-                  </p>
-                </div>
-                <ReaderAvatarMascot />
-              </header>
-
-              {/* Daily Reading Goal & Timer */}
-              <div className="theme-card rounded-3xl border p-5 space-y-4 shadow-xl">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-serif text-lg font-bold text-white">Daily Reading Goal</h2>
-                    <p className="text-xs text-[#f9a8d4]">
-                      {Math.round(liveMinutesToday)} / {dailyGoalMinutes} min today ({goalProgressPct}%)
-                    </p>
-                  </div>
-                  <input
-                    type="number"
-                    min={1}
-                    value={dailyGoalMinutes}
-                    onChange={(e) => setDailyGoalMinutes(Math.max(1, Number(e.target.value) || 60))}
-                    aria-label="Daily goal in minutes"
-                    className="w-20 px-2.5 py-1.5 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/30 text-xs text-center text-white font-bold"
-                  />
-                </div>
-
-                <div className="w-full h-2.5 rounded-full bg-[#2a101d] overflow-hidden">
-                  <div
-                    className="h-full rounded-full pill-active transition-all duration-300"
-                    style={{ width: `${goalProgressPct}%` }}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xl font-bold text-white">
-                    {formatTimer(goalTimerSeconds)}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setIsGoalTimerRunning((r) => !r)}
-                      className="px-4 py-2 rounded-full pill-active text-white text-xs font-bold cursor-pointer"
-                    >
-                      {isGoalTimerRunning ? 'Pause' : 'Start'}
-                    </button>
-                    <button
-                      onClick={() => {
-                        if (goalTimerSeconds > 0) {
-                          logReadingSession(Math.max(1, Math.round(goalTimerSeconds / 60)));
-                          setGoalTimerSeconds(0);
-                          setIsGoalTimerRunning(false);
-                        }
-                      }}
-                      className="px-4 py-2 rounded-full bg-[#2a101d] border border-[#f9a8d4]/25 text-white text-xs font-semibold cursor-pointer"
-                    >
-                      Log
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Monthly Reading Calendar */}
-              <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
-                <div className="flex items-center justify-between">
-                  <button
-                    onClick={() =>
-                      setCalendarMonth((m) =>
-                        m.month === 0 ? { year: m.year - 1, month: 11 } : { year: m.year, month: m.month - 1 }
-                      )
-                    }
-                    className="px-3 py-1 rounded-full bg-[#2a101d] text-[#f9a8d4] text-xs font-bold cursor-pointer"
-                  >
-                    ←
-                  </button>
-                  <h2 className="font-serif text-base font-bold text-white">
-                    {new Date(calendarMonth.year, calendarMonth.month).toLocaleString('default', {
-                      month: 'long',
-                      year: 'numeric',
-                    })}
-                  </h2>
-                  <button
-                    onClick={() =>
-                      setCalendarMonth((m) =>
-                        m.month === 11 ? { year: m.year + 1, month: 0 } : { year: m.year, month: m.month + 1 }
-                      )
-                    }
-                    className="px-3 py-1 rounded-full bg-[#2a101d] text-[#f9a8d4] text-xs font-bold cursor-pointer"
-                  >
-                    →
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[#f9a8d4]/80 font-semibold">
-                  {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-                    <div key={i}>{d}</div>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-7 gap-1">
-                  {calendarCells.map((dateStr, idx) => {
-                    if (!dateStr) return <div key={`empty-${idx}`} />;
-                    const hasRead =
-                      readingLogs.some((l) => l.date === dateStr) ||
-                      journalEntries.some((j) => j.date === dateStr);
-                    const isSelected = selectedCalendarDate === dateStr;
-                    return (
-                      <button
-                        key={dateStr}
-                        onClick={() => setSelectedCalendarDate(dateStr)}
-                        className={`h-9 rounded-xl text-xs font-semibold flex flex-col items-center justify-center cursor-pointer transition ${
-                          isSelected
-                            ? 'pill-active text-white'
-                            : hasRead
-                            ? 'bg-[#ec4899]/25 text-white border border-[#f9a8d4]/40'
-                            : 'bg-[#2a101d]/50 text-[#fce7f3]/75 hover:bg-[#2a101d]'
-                        }`}
-                      >
-                        <span>{Number(dateStr.slice(-2))}</span>
-                        {hasRead && !isSelected && (
-                          <span className="w-1 h-1 rounded-full bg-[#f472b6] mt-0.5" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Selected Day Summary */}
-                <div className="pt-3 border-t border-[#f9a8d4]/15 space-y-2">
-                  <p className="text-xs font-bold text-[#f9a8d4]">
-                    {selectedCalendarDate}
-                  </p>
-                  {readingLogs.filter((l) => l.date === selectedCalendarDate).length === 0 &&
-                  journalEntries.filter((j) => j.date === selectedCalendarDate).length === 0 ? (
-                    <p className="text-xs text-[#fce7f3]/65 italic">
-                      No reading logs or notes for this day yet.
-                    </p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {readingLogs
-                        .filter((l) => l.date === selectedCalendarDate)
-                        .map((l) => (
-                          <div
-                            key={l.id}
-                            className="text-xs bg-[#2a101d]/70 rounded-xl px-3 py-2 text-[#fce7f3]"
-                          >
-                            📖 <strong>{l.bookTitle}</strong> — {l.minutes} min
-                          </div>
-                        ))}
-                      {journalEntries
-                        .filter((j) => j.date === selectedCalendarDate)
-                        .map((j) => (
-                          <div
-                            key={j.id}
-                            className="text-xs bg-[#2a101d]/70 rounded-xl px-3 py-2 text-[#fce7f3] space-y-1"
-                          >
-                            {j.quote && <p className="italic text-[#f9a8d4]">“{j.quote}”</p>}
-                            <p>{j.reflection}</p>
-                          </div>
-                        ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Log Thoughts & Feelings Composer */}
-              <form
-                onSubmit={handleAddJournalEntry}
-                className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl"
-              >
-                <h2 className="font-serif text-lg font-bold text-white">
-                  Log Your Thoughts &amp; Feelings
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <select
-                    value={journalForm.bookId}
-                    onChange={(e) => setJournalForm((f) => ({ ...f, bookId: e.target.value }))}
-                    className="px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
-                  >
-                    <option value="">General Note</option>
-                    {books.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.title}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="date"
-                    value={journalForm.date}
-                    onChange={(e) => setJournalForm((f) => ({ ...f, date: e.target.value }))}
-                    className="px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
-                  />
-                </div>
-                <input
-                  type="text"
-                  value={journalForm.quote}
-                  onChange={(e) => setJournalForm((f) => ({ ...f, quote: e.target.value }))}
-                  placeholder="Favorite quote (optional)..."
-                  className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs italic text-white placeholder-[#f9a8d4]/60 focus:outline-none"
-                />
-                <textarea
-                  rows={3}
-                  required
-                  value={journalForm.reflection}
-                  onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))}
-                  placeholder="What are you thinking or feeling about what you read?"
-                  className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white placeholder-[#f9a8d4]/60 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl pill-active text-white text-xs font-bold cursor-pointer"
-                >
-                  Save Reflection
-                </button>
-              </form>
-
-              {/* Saved Reflections List */}
               <div className="space-y-3">
                 <h2 className="text-base font-bold text-white">
                   Saved Reflections ({filteredJournal.length})
@@ -3050,9 +2845,22 @@
                       </button>
                     </div>
                     <p className="text-xs text-[#f9a8d4]">{selectedBook.author}</p>
-                    <p className="text-xs text-[#fce7f3]/80 line-clamp-4 pt-1">
+                    <p
+                      className={`text-xs text-[#fce7f3]/80 pt-1 ${
+                        expandBookSummary ? '' : 'line-clamp-4'
+                      }`}
+                    >
                       {selectedBook.summary}
                     </p>
+                    {(selectedBook.summary || '').length > 140 && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandBookSummary((v) => !v)}
+                        className="text-[11px] font-bold text-[#f9a8d4] hover:text-white underline cursor-pointer"
+                      >
+                        {expandBookSummary ? 'Show less' : 'Read more'}
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -3084,11 +2892,35 @@
                   >
                     <Icon name="Headphones" size={15} />
                     <span>
-                      {selectedBook.hasAudio
-                        ? `Replace Audiobook (${selectedBook.audioName || 'Saved'})`
-                        : 'Attach Audiobook for Immersion Reading (.mp3, .m4a, .m4b)'}
+                      {selectedBook.hasAudio ? 'Replace Audiobook' : 'Attach Audiobook'}
                     </span>
                   </button>
+                </div>
+
+                {/* Reading Shelf Status */}
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'up-next', label: 'Up Next' },
+                    { id: 'reading', label: 'Reading' },
+                    { id: 'finished', label: 'Finished' },
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      onClick={() => {
+                        setBooks((prev) =>
+                          prev.map((b) => (b.id === selectedBook.id ? { ...b, status: st.id } : b))
+                        );
+                        setSelectedBook((prev) => (prev ? { ...prev, status: st.id } : prev));
+                      }}
+                      className={`py-2 rounded-xl text-xs font-bold border cursor-pointer transition ${
+                        selectedBook.status === st.id
+                          ? 'pill-active text-white border-transparent'
+                          : 'bg-white/5 border-[#f9a8d4]/20 text-[#fce7f3]'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
                 </div>
 
                 {/* Built-in Reading Timer */}
@@ -3215,7 +3047,7 @@
                   className="w-full py-2.5 rounded-2xl pill-active text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Icon name="Upload" size={15} />
-                  <span>Import .EPUB File (Auto-fills Cover &amp; Details)</span>
+                  <span>Import .EPUB</span>
                 </button>
 
                 {/* Live Search */}
