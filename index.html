@@ -786,11 +786,13 @@
       }, [calendarMonth]);
 
       const filteredBooks = useMemo(() => {
-        return books.filter((b) => {
-          const matchesStatus = statusFilter === 'all' || b.status === statusFilter;
-          const matchesTag = !activeTagFilter || (b.tags || []).includes(activeTagFilter);
-          return matchesStatus && matchesTag;
-        });
+        return books
+          .filter((b) => {
+            const matchesStatus = statusFilter === 'all' || b.status === statusFilter;
+            const matchesTag = !activeTagFilter || (b.tags || []).includes(activeTagFilter);
+            return matchesStatus && matchesTag;
+          })
+          .sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
       }, [books, statusFilter, activeTagFilter]);
 
       const shelfRows = useMemo(() => {
@@ -1220,7 +1222,9 @@
       // EPUB READER, READ ALOUD & IMMERSION AUDIOBOOK
       // =========================================================================
       const openReader = async (book) => {
-        setReaderBook(book);
+        const nowTs = Date.now();
+        setBooks((prev) => prev.map((b) => (b.id === book.id ? { ...b, lastOpened: nowTs } : b)));
+        setReaderBook({ ...book, lastOpened: nowTs });
         setReaderControlsVisible(true);
         setReaderLoading(true);
         setShowChapterDrawer(false);
@@ -1234,15 +1238,40 @@
             const rendition = eBook.renderTo(readerContainerRef.current, {
               width: '100%',
               height: '100%',
+              flow: 'scrolled-doc',
+              manager: 'continuous',
               spread: 'none',
             });
             renditionRef.current = rendition;
             rendition.themes.default({
-              body: { background: `${readerThemePalette.bg} !important`, color: `${readerThemePalette.text} !important` },
-              'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote': { color: `${readerThemePalette.text} !important` },
+              html: {
+                width: '100% !important',
+                overflowX: 'hidden !important',
+              },
+              body: {
+                background: `${readerThemePalette.bg} !important`,
+                color: `${readerThemePalette.text} !important`,
+                padding: '20px 16px 64px 16px !important',
+                margin: '0 auto !important',
+                maxWidth: '100% !important',
+                boxSizing: 'border-box !important',
+                overflowWrap: 'break-word !important',
+              },
+              'p, div, span, h1, h2, h3, h4, h5, h6, li, blockquote': {
+                color: `${readerThemePalette.text} !important`,
+                maxWidth: '100% !important',
+              },
+              'img, svg, table': {
+                maxWidth: '100% !important',
+                height: 'auto !important',
+              },
               a: { color: '#f472b6 !important' },
             });
             rendition.themes.fontSize(`${readerFontSize}%`);
+            // Allow tapping inside the EPUB iframe to toggle reader borders/controls
+            rendition.on('click', () => {
+              handleReaderSurfaceTap();
+            });
             const savedCfi = localStorage.getItem(`epub_cfi_${book.id}`);
             await rendition.display(savedCfi || undefined);
             eBook.ready
@@ -2205,9 +2234,12 @@
 
           {/* Fullscreen EPUB Reader + Immersion Audiobook Player */}
           {readerBook && (
-            <div className="fixed inset-0 z-[90] bg-[#1a0b12] flex flex-col">
+            <div className="fixed inset-0 z-[90] bg-[#1a0b12] flex flex-col w-full h-[100dvh] overflow-hidden">
               {readerControlsVisible && (
-                <div className="px-4 py-3 bg-[#2a101d]/95 border-b border-white/10 flex items-center justify-between gap-2">
+                <div
+                  className="px-4 py-3 bg-[#2a101d]/95 border-b border-white/10 flex items-center justify-between gap-2 flex-shrink-0"
+                  style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
+                >
                   <button type="button" onClick={closeReader} className="text-[#f9a8d4] inline-flex items-center gap-1 text-xs font-bold cursor-pointer">
                     <Icon name="ChevronLeft" size={18} />
                     <span>Close</span>
@@ -2239,9 +2271,13 @@
               )}
 
               {/* Reader Canvas */}
-              <div className="flex-1 relative" style={{ backgroundColor: readerThemePalette.bg }} onClick={handleReaderSurfaceTap}>
+              <div
+                className="flex-1 min-h-0 w-full relative overflow-y-auto overflow-x-hidden"
+                style={{ backgroundColor: readerThemePalette.bg, WebkitOverflowScrolling: 'touch' }}
+                onClick={handleReaderSurfaceTap}
+              >
                 {readerLoading && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-[#2a101d]/80 text-white text-sm">
+                  <div className="absolute inset-0 flex items-center justify-center bg-[#2a101d]/80 text-white text-sm z-10">
                     Opening book...
                   </div>
                 )}
@@ -2334,7 +2370,13 @@
 
               {/* Reader Page Navigation */}
               {readerControlsVisible && (
-                <div className="px-4 py-2 border-t border-white/10 space-y-1.5" style={{ backgroundColor: readerThemePalette.bar }}>
+                <div
+                  className="px-4 py-2 border-t border-white/10 space-y-1.5 flex-shrink-0"
+                  style={{
+                    backgroundColor: readerThemePalette.bar,
+                    paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))',
+                  }}
+                >
                   <div className="flex items-center justify-between text-[10px] opacity-80" style={{ color: readerThemePalette.text }}>
                     <span>Page {epubProgress.page}{epubProgress.totalPages > 0 ? ` of ${epubProgress.totalPages}` : ''}</span>
                     <span>{epubProgress.percent}%</span>
