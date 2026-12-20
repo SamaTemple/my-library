@@ -1270,38 +1270,68 @@
               a: { color: '#f472b6 !important' },
             });
             rendition.themes.fontSize(`${readerFontSize}%`);
-            // Bind tap-to-toggle controls reliably inside each rendered EPUB iframe
+
+            // Bind reliable tap-to-toggle & swipe-to-turn-page inside every rendered EPUB iframe
+            let touchStartX = 0;
+            let touchStartY = 0;
+            let touchStartTime = 0;
+            let handledTouch = false;
+
+            const onTouchStart = (ev) => {
+              const t = ev.touches && ev.touches[0];
+              if (!t) return;
+              touchStartX = t.screenX;
+              touchStartY = t.screenY;
+              touchStartTime = Date.now();
+              handledTouch = false;
+            };
+
+            const onTouchEnd = (ev) => {
+              if (ev.target && ev.target.closest && ev.target.closest('a, button, input, select')) return;
+              const t = ev.changedTouches && ev.changedTouches[0];
+              if (!t) return;
+              const dx = t.screenX - touchStartX;
+              const dy = t.screenY - touchStartY;
+              const absX = Math.abs(dx);
+              const absY = Math.abs(dy);
+              const elapsed = Date.now() - touchStartTime;
+
+              // Swipe gesture (works cleanly in Swipe mode)
+              if (activeMode === 'swipe' && absX > 36 && absX > absY * 1.15 && elapsed < 700) {
+                handledTouch = true;
+                if (dx < 0) rendition.next();
+                else rendition.prev();
+                return;
+              }
+
+              // Tap gesture to hide/show reader borders & toolbars
+              if (absX < 14 && absY < 14 && elapsed < 450) {
+                handledTouch = true;
+                setReaderControlsVisible((v) => !v);
+              }
+            };
+
+            const onClick = (ev) => {
+              if (handledTouch) {
+                handledTouch = false;
+                return;
+              }
+              if (ev.target && ev.target.closest && ev.target.closest('a, button, input, select')) return;
+              setReaderControlsVisible((v) => !v);
+            };
+
+            rendition.on('touchstart', onTouchStart);
+            rendition.on('touchend', onTouchEnd);
+            rendition.on('click', onClick);
+
             rendition.hooks.content.register((contents) => {
               const doc = contents.document;
               if (!doc) return;
-              let touchStartX = 0;
-              let touchStartY = 0;
-              doc.addEventListener('touchstart', (ev) => {
-                if (ev.touches && ev.touches[0]) {
-                  touchStartX = ev.touches[0].clientX;
-                  touchStartY = ev.touches[0].clientY;
-                }
-              }, { passive: true });
-              doc.addEventListener('click', (ev) => {
-                if (ev.target && ev.target.closest && ev.target.closest('a, button, input, select')) return;
-                handleReaderSurfaceTap();
-              });
-              doc.addEventListener('touchend', (ev) => {
-                if (ev.target && ev.target.closest && ev.target.closest('a, button, input, select')) return;
-                const t = ev.changedTouches && ev.changedTouches[0];
-                if (!t) return;
-                const dx = Math.abs(t.clientX - touchStartX);
-                const dy = Math.abs(t.clientY - touchStartY);
-                if (activeMode === 'swipe' && dx > 45 && dx > dy) {
-                  if (t.clientX - touchStartX < 0) rendition.next();
-                  else rendition.prev();
-                  return;
-                }
-                if (dx < 10 && dy < 10) {
-                  handleReaderSurfaceTap();
-                }
-              }, { passive: true });
+              doc.addEventListener('touchstart', onTouchStart, { passive: true });
+              doc.addEventListener('touchend', onTouchEnd, { passive: true });
+              doc.addEventListener('click', onClick);
             });
+
             const savedCfi = localStorage.getItem(`epub_cfi_${book.id}`);
             await rendition.display(savedCfi || undefined);
             eBook.ready
