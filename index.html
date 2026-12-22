@@ -49,20 +49,6 @@
     };
   </script>
 
-  <!-- React 18 & ReactDOM UMD -->
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-
-  <!-- Babel Standalone -->
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-
-  <!-- JSZip & epub.js for DRM-Free EPUB Reader -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
-
   <style>
     :root {
       --bg-primary: #2a101d;
@@ -155,6 +141,17 @@
       background: linear-gradient(180deg, #e5e5e5 0%, #b3b3b3 40%, #666666 85%, #333333 100%);
     }
 
+    body {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(244, 114, 182, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 75%, rgba(236, 72, 153, 0.12), transparent 48%),
+        linear-gradient(180deg, #2a101d 0%, #341323 48%, #3d1629 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      font-family: 'Quicksand', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
     .pill-active {
       background: var(--pill-bg) !important;
       box-shadow: 0 4px 16px var(--pill-shadow) !important;
@@ -176,17 +173,6 @@
     .theme-modal {
       background-color: var(--bg-modal) !important;
       border-color: var(--border-soft) !important;
-    }
-
-    body {
-      background:
-        radial-gradient(circle at 18% 12%, rgba(244, 114, 182, 0.14), transparent 42%),
-        radial-gradient(circle at 85% 75%, rgba(236, 72, 153, 0.12), transparent 48%),
-        linear-gradient(180deg, #2a101d 0%, #341323 48%, #3d1629 100%);
-      color: var(--text-main);
-      min-height: 100vh;
-      font-family: 'Quicksand', system-ui, sans-serif;
-      overflow-x: hidden;
     }
 
     .wooden-shelf {
@@ -214,13 +200,18 @@
     }
 
     .shelf-book {
-      box-shadow: -3px 0 8px rgba(0, 0, 0, 0.45), 4px 2px 10px rgba(0, 0, 0, 0.55), inset 2px 0 4px rgba(255, 255, 255, 0.16);
+      box-shadow:
+        -3px 0 8px rgba(0, 0, 0, 0.45),
+        4px 2px 10px rgba(0, 0, 0, 0.55),
+        inset 2px 0 4px rgba(255, 255, 255, 0.16);
       transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
     }
 
     .shelf-book:hover {
       transform: translateY(-10px) scale(1.03);
-      box-shadow: -4px 6px 18px rgba(244, 114, 182, 0.38), 6px 10px 22px rgba(0, 0, 0, 0.68);
+      box-shadow:
+        -4px 6px 18px rgba(244, 114, 182, 0.38),
+        6px 10px 22px rgba(0, 0, 0, 0.68);
       z-index: 20;
     }
 
@@ -235,58 +226,90 @@
     .salt-glow {
       filter: drop-shadow(0 0 18px rgba(255, 179, 71, 0.55));
     }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #2a101d; }
+    ::-webkit-scrollbar-thumb { background: #642845; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #f472b6; }
   </style>
-</head>
-<body class="antialiased selection:bg-[#f472b6]/40 selection:text-white">
-  <!-- Instant Mobile-Only Splash Screen -->
-  <div
-    id="instant-splash"
-    class="sm:hidden fixed inset-0 z-[120] flex flex-col items-center justify-center bg-[#2a101d] transition-opacity duration-500"
-  >
-    <div class="flex flex-col items-center gap-4 px-6 text-center">
-      <div class="scale-125 drop-shadow-[0_10px_28px_rgba(236,72,153,0.35)]">
-        <svg width="68" height="68" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-label="akwụkwọ">
-          <circle cx="50" cy="50" r="46" fill="#4f1e36" stroke="#f9a8d4" stroke-width="2.5" />
-          <path d="M22 86 C22 52 78 52 78 86 Z" fill="#f9a8d4" />
-          <circle cx="50" cy="39" r="22" fill="#2b1610" />
-          <circle cx="34" cy="27" r="6" fill="#2b1610" />
-          <circle cx="44" cy="23" r="6" fill="#2b1610" />
-          <circle cx="56" cy="23" r="6" fill="#2b1610" />
-          <circle cx="66" cy="27" r="6" fill="#2b1610" />
-          <circle cx="50" cy="45" r="19" fill="#8d5524" />
-          <circle cx="36" cy="50" r="3.5" fill="#f472b6" opacity="0.45" />
-          <circle cx="64" cy="50" r="3.5" fill="#f472b6" opacity="0.45" />
-          <circle cx="41" cy="44" r="3" fill="#1e0f0a" />
-          <circle cx="59" cy="44" r="3" fill="#1e0f0a" />
-          <circle cx="41" cy="44" r="9.5" fill="none" stroke="#fdf2f8" stroke-width="2.8" />
-          <circle cx="59" cy="44" r="9.5" fill="none" stroke="#fdf2f8" stroke-width="2.8" />
-          <line x1="50.5" y1="44" x2="49.5" y2="44" stroke="#fdf2f8" stroke-width="2.8" />
-          <circle cx="22" cy="67" r="5.5" fill="#8d5524" />
-          <circle cx="78" cy="67" r="5.5" fill="#8d5524" />
-          <path d="M16 58 Q50 48 84 58 L84 86 Q50 76 16 86 Z" fill="#ec4899" />
-          <line x1="50" y1="53" x2="50" y2="81" stroke="#9d174d" stroke-width="3" />
-        </svg>
-      </div>
-      <h1 class="font-serif text-4xl font-bold tracking-wide text-[#fdf2f8] pt-2">akwụkwọ</h1>
-    </div>
-  </div>
+
+  <!-- React 18 & ReactDOM UMD -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- JSZip & epub.js for DRM-Free EPUB Reader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+
+  <!-- PDF.js for PDF Book Reader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
-    (function () {
-      var s = document.getElementById('instant-splash');
-      if (!s) return;
-      try {
-        var t = localStorage.getItem('my_library_v2_theme') || 'pink';
-        var bgMap = { lavender: '#170d20', sage: '#0d1f1b', latte: '#241712', bw: '#0b0b0b', pink: '#2a101d' };
-        if (bgMap[t]) s.style.backgroundColor = bgMap[t];
-      } catch (e) {}
-      setTimeout(function () {
-        s.style.opacity = '0';
-        s.style.pointerEvents = 'none';
-      }, 1500);
-      setTimeout(function () {
-        if (s && s.parentNode) s.parentNode.removeChild(s);
-      }, 2050);
-    })();
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+
+  <!-- Firebase Cloud Sync (optional environment config) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__cloudSync = {
+      ready: false,
+      user: null,
+      db: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'akwukwo-library',
+      async init() {
+        try {
+          if (typeof __firebase_config === 'undefined') return false;
+          const firebaseConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          const db = getFirestore(app);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          this.user = auth.currentUser;
+          this.db = db;
+          this.ready = Boolean(this.user && this.db);
+          return this.ready;
+        } catch (err) {
+          console.warn('Cloud sync unavailable:', err);
+          return false;
+        }
+      },
+      async saveState(stateObj) {
+        if (!this.ready || !this.user || !this.db) return false;
+        try {
+          const ref = doc(this.db, 'artifacts', this.appId, 'users', this.user.uid, 'library', 'state');
+          await setDoc(ref, { ...stateObj, updatedAt: Date.now() }, { merge: true });
+          return true;
+        } catch (err) {
+          console.warn('Cloud save failed:', err);
+          return false;
+        }
+      },
+      async loadState() {
+        if (!this.ready || !this.user || !this.db) return null;
+        try {
+          const ref = doc(this.db, 'artifacts', this.appId, 'users', this.user.uid, 'library', 'state');
+          const snap = await getDoc(ref);
+          return snap.exists() ? snap.data() : null;
+        } catch (err) {
+          console.warn('Cloud load failed:', err);
+          return null;
+        }
+      }
+    };
   </script>
 
   <!-- Mobile Error Reporter (shows exact error if something fails to load) -->
@@ -326,7 +349,13 @@
       AUDIO_CHAPTERS: 'my_library_v2_audio_chapters',
     };
 
-    const DEFAULT_TAGS = ['🏖️ Beach reads', '✨ Fantasy', '🔪 Mystery', '📚 Classics', '🌙 Cozy'];
+    const DEFAULT_TAGS = [
+      '🏖️ Beach reads',
+      '✨ Fantasy',
+      '🔪 Mystery',
+      '📚 Classics',
+      '🌙 Cozy',
+    ];
 
     const APP_THEMES = [
       { id: 'pink', label: 'Velvet Pink', swatch: '#ec4899' },
@@ -367,7 +396,15 @@
       { slug: 'folklore', label: 'A retelling of a myth or fairy tale', tag: '✨ Fantasy' },
     ];
 
-    const FALLBACK_COLORS = ['#9d174d', '#7f1d45', '#be185d', '#6d214f', '#a83c5e', '#83284d', '#9e4056'];
+    const FALLBACK_COLORS = [
+      '#9d174d',
+      '#7f1d45',
+      '#be185d',
+      '#6d214f',
+      '#a83c5e',
+      '#83284d',
+      '#9e4056',
+    ];
 
     function readStorage(key, fallback) {
       try {
@@ -378,24 +415,27 @@
       }
     }
 
-    function formatSeconds(sec) {
-      if (!sec || Number.isNaN(sec)) return '0:00';
-      const s = Math.floor(sec % 60);
-      const m = Math.floor((sec / 60) % 60);
-      const h = Math.floor(sec / 3600);
-      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-      return `${m}:${String(s).padStart(2, '0')}`;
+    function formatSeconds(secs) {
+      const s = Math.max(0, Math.floor(Number(secs) || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) {
+        return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
     }
 
     // =========================================================================
-    // INDEXEDDB FOR EPUB & AUDIOBOOK BLOBS
+    // INDEXEDDB FOR EPUB, PDF & AUDIOBOOK BLOBS
     // =========================================================================
     function openMediaDB() {
       return new Promise((resolve, reject) => {
-        const req = indexedDB.open('MyLibraryEpubDB', 2);
+        const req = indexedDB.open('MyLibraryEpubDB', 3);
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains('epubs')) db.createObjectStore('epubs');
+          if (!db.objectStoreNames.contains('pdfs')) db.createObjectStore('pdfs');
           if (!db.objectStoreNames.contains('audiobooks')) db.createObjectStore('audiobooks');
         };
         req.onsuccess = (e) => resolve(e.target.result);
@@ -609,6 +649,10 @@
       const [readingLogs, setReadingLogs] = useState(() => readStorage(STORAGE_KEYS.READING_LOGS, []));
       const [audioProgressMap, setAudioProgressMap] = useState(() => readStorage(STORAGE_KEYS.AUDIO_PROGRESS, {}));
       const [audioChaptersMap, setAudioChaptersMap] = useState(() => readStorage(STORAGE_KEYS.AUDIO_CHAPTERS, {}));
+      const [epubPositionsMap, setEpubPositionsMap] = useState(() => readStorage('my_library_v2_epub_positions', {}));
+      const [pdfPositionsMap, setPdfPositionsMap] = useState(() => readStorage('my_library_v2_pdf_positions', {}));
+      const [cloudStatus, setCloudStatus] = useState('offline'); // 'offline' | 'connecting' | 'synced'
+      const [cloudHydrated, setCloudHydrated] = useState(false);
 
       const [activeTab, setActiveTab] = useState('library');
       const [statusFilter, setStatusFilter] = useState('all');
@@ -667,6 +711,13 @@
       const [audioUrl, setAudioUrl] = useState('');
       const [standaloneAudioBook, setStandaloneAudioBook] = useState(null);
       const [epubProgress, setEpubProgress] = useState({ page: 1, totalPages: 0, chapterLeft: null, percent: 0 });
+      const [pdfReaderBook, setPdfReaderBook] = useState(null);
+      const [pdfDocObj, setPdfDocObj] = useState(null);
+      const [pdfPageNum, setPdfPageNum] = useState(1);
+      const [pdfTotalPages, setPdfTotalPages] = useState(0);
+      const [pdfZoom, setPdfZoom] = useState(1.2);
+      const [pdfLoading, setPdfLoading] = useState(false);
+      const pdfCanvasRef = useRef(null);
       const [audioPlaying, setAudioPlaying] = useState(false);
       const [audioCurrentTime, setAudioCurrentTime] = useState(0);
       const [audioDuration, setAudioDuration] = useState(0);
@@ -719,57 +770,65 @@
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.READING_LOGS, JSON.stringify(readingLogs)); }, [readingLogs]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.AUDIO_PROGRESS, JSON.stringify(audioProgressMap)); }, [audioProgressMap]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.AUDIO_CHAPTERS, JSON.stringify(audioChaptersMap)); }, [audioChaptersMap]);
+      useEffect(() => { localStorage.setItem('my_library_v2_epub_positions', JSON.stringify(epubPositionsMap)); }, [epubPositionsMap]);
+      useEffect(() => { localStorage.setItem('my_library_v2_pdf_positions', JSON.stringify(pdfPositionsMap)); }, [pdfPositionsMap]);
 
+      // Initialize Cloud Sync on mount
       useEffect(() => {
-        if (navigator.storage && navigator.storage.persist) {
-          navigator.storage.persist().catch(() => {});
+        let cancelled = false;
+        async function bootCloud() {
+          if (!window.__cloudSync) return;
+          setCloudStatus('connecting');
+          const ok = await window.__cloudSync.init();
+          if (cancelled || !ok) {
+            if (!cancelled) setCloudStatus('offline');
+            return;
+          }
+          const remote = await window.__cloudSync.loadState();
+          if (!cancelled && remote) {
+            if (Array.isArray(remote.books) && remote.books.length > 0) setBooks(remote.books);
+            if (Array.isArray(remote.availableTags)) setAvailableTags(remote.availableTags);
+            if (Array.isArray(remote.journalEntries)) setJournalEntries(remote.journalEntries);
+            if (Array.isArray(remote.promptHistory)) setPromptHistory(remote.promptHistory);
+            if (Array.isArray(remote.activityHistory)) setActivityHistory(remote.activityHistory);
+            if (remote.theme) setTheme(remote.theme);
+            if (remote.dailyGoalMinutes) setDailyGoalMinutes(Number(remote.dailyGoalMinutes) || 30);
+            if (Array.isArray(remote.readingLogs)) setReadingLogs(remote.readingLogs);
+            if (remote.audioProgressMap) setAudioProgressMap((prev) => ({ ...prev, ...remote.audioProgressMap }));
+            if (remote.audioChaptersMap) setAudioChaptersMap((prev) => ({ ...prev, ...remote.audioChaptersMap }));
+            if (remote.epubPositionsMap) setEpubPositionsMap((prev) => ({ ...prev, ...remote.epubPositionsMap }));
+            if (remote.pdfPositionsMap) setPdfPositionsMap((prev) => ({ ...prev, ...remote.pdfPositionsMap }));
+          }
+          if (!cancelled) {
+            setCloudStatus('synced');
+            setCloudHydrated(true);
+          }
         }
+        bootCloud();
+        return () => { cancelled = true; };
       }, []);
 
+      // Debounced save to Cloud Storage whenever state changes
       useEffect(() => {
-        if (!isGoalTimerRunning) return;
-        const id = setInterval(() => setGoalTimerSeconds((s) => s + 1), 1000);
-        return () => clearInterval(id);
-      }, [isGoalTimerRunning]);
-
-      useEffect(() => {
-        if (!isBookTimerRunning) return;
-        const id = setInterval(() => setBookTimerSeconds((s) => s + 1), 1000);
-        return () => clearInterval(id);
-      }, [isBookTimerRunning]);
-
-      const readerThemePalette = useMemo(() => {
-        switch (theme) {
-          case 'lavender': return { bg: '#170d20', text: '#f5f3ff', bar: '#211230' };
-          case 'sage': return { bg: '#0d1f1b', text: '#ecfdf5', bar: '#132b25' };
-          case 'latte': return { bg: '#241712', text: '#fffbeb', bar: '#2e1d17' };
-          case 'bw': return { bg: '#0b0b0b', text: '#ffffff', bar: '#141414' };
-          default: return { bg: '#2a101d', text: '#fdf2f8', bar: '#331323' };
-        }
-      }, [theme]);
-
-      const logReadingSession = (minutes) => {
-        const today = new Date().toISOString().split('T')[0];
-        setReadingLogs((prev) => [{ id: `log-${Date.now()}`, date: today, minutes }, ...prev]);
-        logActivity(`Logged ${minutes} min of reading`);
-        showToast(`Logged ${minutes} min!`);
-      };
-
-      const todayStr = new Date().toISOString().split('T')[0];
-      const liveMinutesToday = useMemo(() => {
-        const logged = readingLogs
-          .filter((l) => l.date === todayStr)
-          .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0);
-        return logged + goalTimerSeconds / 60;
-      }, [readingLogs, todayStr, goalTimerSeconds]);
-
-      const goalProgressPct = Math.min(100, Math.round((liveMinutesToday / Math.max(1, dailyGoalMinutes)) * 100));
-
-      const formatTimer = (sec) => {
-        const m = Math.floor(sec / 60);
-        const s = sec % 60;
-        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-      };
+        if (!cloudHydrated || !window.__cloudSync?.ready) return;
+        const timer = setTimeout(() => {
+          window.__cloudSync.saveState({
+            books,
+            availableTags,
+            journalEntries,
+            promptHistory,
+            activityHistory,
+            theme,
+            dailyGoalMinutes,
+            readingLogs,
+            audioProgressMap,
+            audioChaptersMap,
+            epubPositionsMap,
+            pdfPositionsMap,
+          });
+        }, 1200);
+        return () => clearTimeout(timer);
+      }, [cloudHydrated, books, availableTags, journalEntries, promptHistory, activityHistory, theme, dailyGoalMinutes, readingLogs, audioProgressMap, audioChaptersMap, epubPositionsMap, pdfPositionsMap]);
 
       const calendarCells = useMemo(() => {
         const { year, month } = calendarMonth;
@@ -888,11 +947,14 @@
         setIsBookTimerRunning(false);
         try {
           if (book.hasEpub) await deleteMediaBlob('epubs', book.id);
+          if (book.hasPdf) await deleteMediaBlob('pdfs', book.id);
           if (book.hasAudio) await deleteMediaBlob('audiobooks', book.id);
         } catch {}
         try { localStorage.removeItem(`epub_cfi_${book.id}`); } catch {}
         setAudioProgressMap((prev) => { const next = { ...prev }; delete next[book.id]; return next; });
         setAudioChaptersMap((prev) => { const next = { ...prev }; delete next[book.id]; return next; });
+        setEpubPositionsMap((prev) => { const next = { ...prev }; delete next[book.id]; return next; });
+        setPdfPositionsMap((prev) => { const next = { ...prev }; delete next[book.id]; return next; });
         logActivity(`Removed "${book.title}" from library`);
         showToast('Book removed');
       };
@@ -985,6 +1047,58 @@
         if (!file) return;
         const targetId = epubAttachBookIdRef.current;
         epubAttachBookIdRef.current = null;
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+        if (isPdf) {
+          showToast('Reading PDF...');
+          try {
+            const arrayBuf = await file.arrayBuffer();
+            if (targetId) {
+              await saveMediaBlob('pdfs', targetId, arrayBuf);
+              setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasPdf: true } : b)));
+              if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasPdf: true } : s));
+              logActivity(`Attached PDF "${file.name}"`);
+              showToast('PDF attached!');
+              return;
+            }
+            const id = `book-${Date.now()}`;
+            await saveMediaBlob('pdfs', id, arrayBuf);
+            let totalPages = 1;
+            if (window.pdfjsLib) {
+              try {
+                const doc = await window.pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
+                totalPages = doc.numPages || 1;
+              } catch {}
+            }
+            const title = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+            const newBook = {
+              id,
+              title: title || 'Untitled PDF',
+              author: 'PDF Book',
+              isbn: '',
+              coverUrl: '',
+              genre: 'PDF',
+              status: 'reading',
+              totalPages,
+              currentPage: 1,
+              summary: `Imported from ${file.name}`,
+              tags: [],
+              accentColor: FALLBACK_COLORS[books.length % FALLBACK_COLORS.length],
+              hasEpub: false,
+              hasPdf: true,
+              hasAudio: false,
+              lastOpened: Date.now(),
+            };
+            setBooks((prev) => [newBook, ...prev]);
+            logActivity(`Imported PDF "${newBook.title}"`);
+            showToast('PDF imported!');
+          } catch (err) {
+            console.error('Failed to import PDF:', err);
+            showToast(`PDF failed: ${err?.name || 'Error'}`);
+          } finally {
+            inputEl.value = '';
+          }
+          return;
+        }
         showToast('Reading EPUB...');
         try {
           const arrayBuf = await file.arrayBuffer();
@@ -1317,14 +1431,17 @@
               });
             });
 
-            const savedCfi = localStorage.getItem(`epub_cfi_${book.id}`);
+            const savedCfi = epubPositionsMap[book.id] || localStorage.getItem(`epub_cfi_${book.id}`);
             await rendition.display(savedCfi || undefined);
             eBook.ready
               .then(() => eBook.locations.generate(1200))
               .then(() => setEpubProgress((p) => ({ ...p, totalPages: eBook.locations.total || 0 })))
               .catch(() => {});
             rendition.on('relocated', (loc) => {
-              if (loc?.start?.cfi) localStorage.setItem(`epub_cfi_${book.id}`, loc.start.cfi);
+              if (loc?.start?.cfi) {
+                localStorage.setItem(`epub_cfi_${book.id}`, loc.start.cfi);
+                setEpubPositionsMap((prev) => ({ ...prev, [book.id]: loc.start.cfi }));
+              }
               const displayed = loc?.start?.displayed;
               const chapterLeft =
                 displayed && typeof displayed.total === 'number' && typeof displayed.page === 'number'
@@ -1342,7 +1459,8 @@
               setEpubProgress({ page, totalPages: eBook.locations?.total || 0, chapterLeft, percent: Math.min(100, Math.max(0, pct)) });
             });
           }
-        } catch {
+        } catch (err) {
+          console.error('Could not open EPUB:', err);
           showToast('Could not open EPUB');
         } finally {
           setReaderLoading(false);
@@ -1360,6 +1478,69 @@
           }
         } catch {}
       };
+
+      const openPdfReader = async (book) => {
+        if (!window.pdfjsLib) {
+          showToast('PDF viewer is still loading — try again in a moment');
+          return;
+        }
+        const nowTs = Date.now();
+        setBooks((prev) => prev.map((b) => (b.id === book.id ? { ...b, lastOpened: nowTs } : b)));
+        setPdfReaderBook({ ...book, lastOpened: nowTs });
+        setPdfLoading(true);
+        try {
+          const stored = await getMediaBlob('pdfs', book.id);
+          if (!stored) {
+            showToast('PDF was cleared by your browser — please re-attach it');
+            setPdfReaderBook(null);
+            return;
+          }
+          const buf = stored instanceof ArrayBuffer ? stored : await stored.arrayBuffer();
+          const doc = await window.pdfjsLib.getDocument({ data: buf }).promise;
+          const savedPage = Math.max(1, Math.min(doc.numPages, Number(pdfPositionsMap[book.id] || book.currentPage || 1)));
+          setPdfDocObj(doc);
+          setPdfTotalPages(doc.numPages);
+          setPdfPageNum(savedPage);
+        } catch (err) {
+          console.error('Could not open PDF:', err);
+          showToast('Could not open PDF');
+          setPdfReaderBook(null);
+        } finally {
+          setPdfLoading(false);
+        }
+      };
+
+      const closePdfReader = () => {
+        setPdfReaderBook(null);
+        setPdfDocObj(null);
+      };
+
+      useEffect(() => {
+        if (!pdfDocObj || !pdfCanvasRef.current || !pdfReaderBook) return;
+        let renderTask = null;
+        let cancelled = false;
+        (async () => {
+          try {
+            const page = await pdfDocObj.getPage(pdfPageNum);
+            if (cancelled) return;
+            const viewport = page.getViewport({ scale: pdfZoom });
+            const canvas = pdfCanvasRef.current;
+            const ctx = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            renderTask = page.render({ canvasContext: ctx, viewport });
+            await renderTask.promise;
+            setPdfPositionsMap((prev) => ({ ...prev, [pdfReaderBook.id]: pdfPageNum }));
+            handleUpdateBookProgress(pdfReaderBook.id, pdfPageNum);
+          } catch (e) {
+            if (e?.name !== 'RenderingCancelledException') console.error(e);
+          }
+        })();
+        return () => {
+          cancelled = true;
+          if (renderTask && renderTask.cancel) renderTask.cancel();
+        };
+      }, [pdfDocObj, pdfPageNum, pdfZoom, pdfReaderBook?.id]);
 
       const openStandaloneAudiobook = async (book) => {
         try {
@@ -1544,7 +1725,7 @@
 
       return (
         <div className="min-h-screen pb-28 max-w-lg mx-auto relative">
-          <input ref={fileInputRef} type="file" accept=".epub,application/epub+zip" onChange={handleImportEpub} className="hidden" />
+          <input ref={fileInputRef} type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" onChange={handleImportEpub} className="hidden" />
           <input ref={jsonImportInputRef} type="file" accept="application/json" onChange={handleImportJson} className="hidden" />
           <input ref={audioFileInputRef} type="file" accept="audio/*,.mp3,.m4a,.m4b,.mpeg,.mpg,.wav,.ogg" onChange={handleAttachAudiobook} className="hidden" />
           <input ref={standaloneAudioImportRef} type="file" accept="audio/*,.mp3,.m4a,.m4b,.mpeg,.mpg,.wav,.ogg" onChange={handleImportStandaloneAudiobook} className="hidden" />
@@ -1561,7 +1742,7 @@
 
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => fileInputRef.current?.click()} className="px-4 py-2 rounded-full pill-active text-white text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5">
-                  <Icon name="Upload" size={14} /><span>Import .EPUB</span>
+                  <Icon name="Upload" size={14} /><span>Upload Book</span>
                 </button>
                 <button type="button" onClick={() => standaloneAudioImportRef.current?.click()} className="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 border border-[#f9a8d4]/25">
                   <Icon name="Headphones" size={14} /><span>Import Audio</span>
@@ -1740,92 +1921,16 @@
 
               <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
                 <div className="flex items-center justify-between">
-                  <button type="button" onClick={() => setCalendarMonth((m) => (m.month === 0 ? { year: m.year - 1, month: 11 } : { ...m, month: m.month - 1 }))} className="px-2.5 py-1 rounded-full bg-white/10 text-xs text-white cursor-pointer">←</button>
-                  <h2 className="font-serif text-base font-bold text-white">{new Date(calendarMonth.year, calendarMonth.month).toLocaleString('default', { month: 'long', year: 'numeric' })}</h2>
-                  <button type="button" onClick={() => setCalendarMonth((m) => (m.month === 11 ? { year: m.year + 1, month: 0 } : { ...m, month: m.month + 1 }))} className="px-2.5 py-1 rounded-full bg-white/10 text-xs text-white cursor-pointer">→</button>
+                  <h2 className="font-serif text-lg font-bold text-white">Library Backup</h2>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${cloudStatus === 'synced' ? 'bg-emerald-500/20 text-emerald-300' : cloudStatus === 'connecting' ? 'bg-amber-500/20 text-amber-200' : 'bg-white/10 text-[#f9a8d4]'}`}>
+                    {cloudStatus === 'synced' ? 'Cloud Synced' : cloudStatus === 'connecting' ? 'Connecting...' : 'Local Only'}
+                  </span>
                 </div>
-                <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[#f9a8d4]/70 font-semibold">
-                  {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (<span key={i}>{d}</span>))}
-                </div>
-                <div className="grid grid-cols-7 gap-1">
-                  {calendarCells.map((dateStr, idx) => {
-                    if (!dateStr) return <div key={`empty-${idx}`} />;
-                    const hasLog = readingLogs.some((l) => l.date === dateStr);
-                    const hasNote = journalEntries.some((j) => j.date === dateStr);
-                    const isSelected = selectedCalendarDate === dateStr;
-                    return (
-                      <button key={dateStr} type="button" onClick={() => { setSelectedCalendarDate(dateStr); setJournalForm((f) => ({ ...f, date: dateStr })); }} className={`h-8 rounded-xl text-xs font-semibold flex items-center justify-center cursor-pointer transition ${isSelected ? 'pill-active text-white' : hasLog || hasNote ? 'bg-[#ec4899]/25 text-white' : 'bg-white/5 text-[#fce7f3]/75 hover:bg-white/10'}`}>
-                        {Number(dateStr.split('-')[2])}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <form onSubmit={handleAddJournalEntry} className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
-                <h2 className="font-serif text-lg font-bold text-white">New Reflection</h2>
-                <div className="grid grid-cols-2 gap-2">
-                  <select value={journalForm.bookId} onChange={(e) => setJournalForm((f) => ({ ...f, bookId: e.target.value }))} className="px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none">
-                    <option value="">General Note</option>
-                    {books.map((b) => (<option key={b.id} value={b.id}>{b.title}</option>))}
-                  </select>
-                  <input type="date" value={journalForm.date} onChange={(e) => setJournalForm((f) => ({ ...f, date: e.target.value }))} className="px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
-                </div>
-                <input type="text" value={journalForm.quote} onChange={(e) => setJournalForm((f) => ({ ...f, quote: e.target.value }))} placeholder="Favorite quote (optional)..." className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white italic focus:outline-none" />
-                <textarea rows={3} required value={journalForm.reflection} onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))} placeholder="Write your thoughts..." className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
-                <button type="submit" className="w-full py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer">Save Reflection</button>
-              </form>
-
-              <div className="space-y-3">
-                <h2 className="text-base font-bold text-white">Saved Reflections ({filteredJournal.length})</h2>
-                {filteredJournal.length === 0 ? (
-                  <p className="text-xs text-[#f9a8d4]/75 text-center py-4">Your saved reflections will appear here.</p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {filteredJournal.map((entry) => {
-                      const bk = entry.bookId ? books.find((b) => b.id === entry.bookId) : null;
-                      const displayTitle = bk ? bk.title : entry.bookTitle || 'General Note';
-                      return (
-                        <div key={entry.id} className="theme-card rounded-2xl border p-4 space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px] text-[#f9a8d4]">
-                            <span className="font-bold">{displayTitle}</span>
-                            <span>{entry.date}</span>
-                          </div>
-                          {entry.quote && <p className="text-xs italic text-[#f9a8d4]/90">“{entry.quote}”</p>}
-                          <p className="text-xs text-[#fce7f3] leading-relaxed">{entry.reflection}</p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'more' && (
-            <div className="px-4 space-y-5" style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))' }}>
-              <header className="flex items-start justify-between">
-                <div>
-                  <h1 className="font-serif text-3xl font-bold text-white">More</h1>
-                  <p className="text-sm text-[#f9a8d4] mt-0.5">Themes &amp; activity</p>
-                </div>
-                <ReaderAvatarMascot />
-              </header>
-
-              <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
-                <h2 className="font-serif text-lg font-bold text-white">Theme</h2>
-                <div className="grid grid-cols-2 gap-2">
-                  {APP_THEMES.map((t) => (
-                    <button key={t.id} type="button" onClick={() => setTheme(t.id)} className={`px-3 py-2.5 rounded-2xl border text-xs font-semibold flex items-center gap-2 cursor-pointer ${theme === t.id ? 'border-[#f472b6] bg-white/15 text-white' : 'border-white/10 bg-[#2a101d]/50 text-[#f9a8d4]'}`}>
-                      <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: t.swatch }} />
-                      <span>{t.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
-                <h2 className="font-serif text-lg font-bold text-white">Library Backup</h2>
+                <p className="text-[11px] text-[#f9a8d4]/80 leading-relaxed">
+                  {cloudStatus === 'synced'
+                    ? 'Your library, reading positions (EPUB/PDF/Audiobook), journal notes, and tags sync automatically.'
+                    : 'Your reading positions are saved locally. Export a JSON backup anytime to move devices.'}
+                </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={handleExportJson} className="py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer">Export JSON</button>
                   <button type="button" onClick={() => jsonImportInputRef.current?.click()} className="py-2.5 rounded-2xl bg-[#2a101d] border border-[#f9a8d4]/25 text-white text-xs font-semibold cursor-pointer">Import JSON</button>
@@ -1874,14 +1979,17 @@
 
                 <div className="flex flex-wrap gap-2">
                   {selectedBook.hasEpub && (
-                    <button type="button" onClick={() => { const b = selectedBook; setSelectedBook(null); openReader(b); }} className="flex-1 py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer">Read Book</button>
+                    <button type="button" onClick={() => { const b = selectedBook; setSelectedBook(null); openReader(b); }} className="flex-1 py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer">Read EPUB</button>
+                  )}
+                  {selectedBook.hasPdf && (
+                    <button type="button" onClick={() => { const b = selectedBook; setSelectedBook(null); openPdfReader(b); }} className="flex-1 py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer">Read PDF</button>
                   )}
                   {selectedBook.hasAudio && (
                     <button type="button" onClick={() => openStandaloneAudiobook(selectedBook)} className="flex-1 py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5">
                       <Icon name="Headphones" size={14} /><span>Listen</span>
                     </button>
                   )}
-                  <button type="button" onClick={() => { epubAttachBookIdRef.current = selectedBook.id; fileInputRef.current?.click(); }} className="flex-1 py-2.5 rounded-2xl bg-white/15 text-white text-xs font-semibold cursor-pointer">{selectedBook.hasEpub ? 'Replace EPUB' : 'Attach EPUB'}</button>
+                  <button type="button" onClick={() => { epubAttachBookIdRef.current = selectedBook.id; fileInputRef.current?.click(); }} className="flex-1 py-2.5 rounded-2xl bg-white/15 text-white text-xs font-semibold cursor-pointer">{selectedBook.hasEpub || selectedBook.hasPdf ? 'Replace Book File' : 'Attach EPUB / PDF'}</button>
                   <button type="button" onClick={() => { audioTargetBookIdRef.current = selectedBook.id; audioFileInputRef.current?.click(); }} className="w-full py-2.5 rounded-2xl bg-white/15 text-white text-xs font-semibold cursor-pointer">{selectedBook.hasAudio ? 'Replace Audiobook' : 'Attach Audiobook'}</button>
                 </div>
 
@@ -2078,6 +2186,41 @@
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {pdfReaderBook && (
+            <div className="fixed inset-0 z-50 flex flex-col w-full h-[100dvh] overflow-hidden" style={{ backgroundColor: readerThemePalette.bg }}>
+              <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between gap-2 flex-shrink-0" style={{ backgroundColor: readerThemePalette.bar, paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))' }}>
+                <button type="button" onClick={closePdfReader} className="text-[#f9a8d4] inline-flex items-center gap-1 text-xs font-bold cursor-pointer flex-shrink-0">
+                  <Icon name="ChevronLeft" size={18} /><span>Close</span>
+                </button>
+                <span className="font-serif text-sm font-bold text-white truncate min-w-0">{pdfReaderBook.title}</span>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <button type="button" onClick={() => setPdfZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} className="px-2 py-1 rounded-full bg-white/10 text-[11px] font-bold text-white cursor-pointer">−</button>
+                  <button type="button" onClick={() => setPdfZoom((z) => Math.min(2.6, +(z + 0.2).toFixed(1)))} className="px-2 py-1 rounded-full bg-white/10 text-[11px] font-bold text-white cursor-pointer">+</button>
+                </div>
+              </div>
+              <div className="flex-1 min-h-0 w-full overflow-auto flex items-start justify-center p-3" style={{ backgroundColor: readerThemePalette.bg, WebkitOverflowScrolling: 'touch' }}>
+                {pdfLoading ? (
+                  <div className="text-sm text-[#f9a8d4] py-12">Opening PDF...</div>
+                ) : (
+                  <canvas ref={pdfCanvasRef} className="max-w-full h-auto rounded-lg shadow-2xl bg-white" />
+                )}
+              </div>
+              <div className="px-4 py-2 border-t border-white/10 space-y-1.5 flex-shrink-0" style={{ backgroundColor: readerThemePalette.bar, paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
+                <div className="flex items-center justify-between text-[10px] opacity-85" style={{ color: readerThemePalette.text }}>
+                  <span>Page {pdfPageNum} of {pdfTotalPages || 1}</span>
+                  <span>{pdfTotalPages > 0 ? Math.round((pdfPageNum / pdfTotalPages) * 100) : 0}%</span>
+                </div>
+                <div className="w-full h-1 rounded-full bg-white/15 overflow-hidden">
+                  <div className="h-full pill-active transition-all duration-300" style={{ width: `${pdfTotalPages > 0 ? Math.round((pdfPageNum / pdfTotalPages) * 100) : 0}%` }} />
+                </div>
+                <div className="flex items-center justify-between pt-0.5">
+                  <button type="button" disabled={pdfPageNum <= 1} onClick={() => setPdfPageNum((p) => Math.max(1, p - 1))} className="px-4 py-1.5 rounded-full bg-white/10 text-xs text-white font-semibold cursor-pointer disabled:opacity-40">← Prev</button>
+                  <button type="button" disabled={pdfPageNum >= pdfTotalPages} onClick={() => setPdfPageNum((p) => Math.min(pdfTotalPages, p + 1))} className="px-4 py-1.5 rounded-full bg-white/10 text-xs text-white font-semibold cursor-pointer disabled:opacity-40">Next →</button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -2294,13 +2437,13 @@
 
           {toast && <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full pill-active text-white text-xs font-bold shadow-2xl max-w-[90vw] text-center">{toast}</div>}
 
-          {activeTab === 'library' && !readerBook && !standaloneAudioBook && (
+          {activeTab === 'library' && !readerBook && !pdfReaderBook && !standaloneAudioBook && (
             <button type="button" onClick={() => setIsAddModalOpen(true)} aria-label="Add book" className="fixed right-5 safe-bottom-fab z-40 w-13 h-13 p-3.5 rounded-full pill-active text-white shadow-2xl flex items-center justify-center cursor-pointer transition-transform active:scale-95">
               <Icon name="Plus" size={22} />
             </button>
           )}
 
-          {!readerBook && !standaloneAudioBook && (
+          {!readerBook && !pdfReaderBook && !standaloneAudioBook && (
             <nav className="fixed left-1/2 -translate-x-1/2 safe-bottom-dock z-40 w-[calc(100%-2rem)] max-w-md frosted-dock rounded-full p-1.5 flex items-center justify-between gap-1">
               {[{ id: 'library', label: 'Library', icon: 'Library' }, { id: 'prompts', label: 'Prompts', icon: 'Sparkles' }, { id: 'journal', label: 'Journal', icon: 'Feather' }, { id: 'more', label: 'More', icon: 'Settings' }].map((tab) => {
                 const isActive = activeTab === tab.id;
