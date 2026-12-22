@@ -1032,16 +1032,15 @@
         const targetId = audioTargetBookIdRef.current;
         if (!file || !targetId) return;
         e.target.value = '';
+        showToast('Saving audiobook...');
         try {
-          const arrayBuf = await file.arrayBuffer();
-          const audioBlob = new Blob([arrayBuf], { type: file.type || 'audio/mpeg' });
-          await saveMediaBlob('audiobooks', targetId, audioBlob);
+          await saveMediaBlob('audiobooks', targetId, file);
           setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasAudio: true } : b)));
           if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasAudio: true } : s));
           if (readerBook?.id === targetId) {
             setReaderBook((r) => (r ? { ...r, hasAudio: true } : r));
             if (audioUrl) URL.revokeObjectURL(audioUrl);
-            setAudioUrl(URL.createObjectURL(audioBlob));
+            setAudioUrl(URL.createObjectURL(file));
           }
           logActivity('Attached audiobook to book');
           showToast('Audiobook attached!');
@@ -1055,15 +1054,14 @@
         const file = e.target.files?.[0];
         if (!file) return;
         e.target.value = '';
+        showToast('Importing audiobook...');
         try {
           const cleanName = file.name.replace(/\.(mp3|m4a|m4b|mpeg|mpg|wav|ogg)$/i, '').replace(/[_-]+/g, ' ').trim();
           const parts = cleanName.split(' - ');
           const title = (parts[0] || cleanName || 'Untitled Audiobook').trim();
           const author = parts.length > 1 ? parts.slice(1).join(' - ').trim() : 'Audiobook';
           const id = `book-${Date.now()}`;
-          const arrayBuf = await file.arrayBuffer();
-          const audioBlob = new Blob([arrayBuf], { type: file.type || 'audio/mpeg' });
-          await saveMediaBlob('audiobooks', id, audioBlob);
+          await saveMediaBlob('audiobooks', id, file);
           const newBook = {
             id,
             title,
