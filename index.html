@@ -693,7 +693,7 @@
       const showToast = (msg) => {
         setToast(msg);
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = setTimeout(() => setToast(''), 2600);
+        toastTimerRef.current = setTimeout(() => setToast(''), 3400);
       };
 
       const logActivity = (message) => {
@@ -977,11 +977,12 @@
       };
 
       const handleImportEpub = async (e) => {
-        const file = e.target.files?.[0];
+        const inputEl = e.target;
+        const file = inputEl.files?.[0];
         if (!file) return;
-        e.target.value = '';
         const targetId = epubAttachBookIdRef.current;
         epubAttachBookIdRef.current = null;
+        showToast('Reading EPUB...');
         try {
           const arrayBuf = await file.arrayBuffer();
           if (targetId) {
@@ -1022,16 +1023,19 @@
           setBooks((prev) => [newBook, ...prev]);
           logActivity(`Imported EPUB "${title}"`);
           showToast('EPUB imported!');
-        } catch {
-          showToast('Could not read EPUB file');
+        } catch (err) {
+          console.error('Failed to import EPUB:', err);
+          showToast(`EPUB failed: ${err?.name || 'Error'}${err?.message ? ` — ${err.message}` : ''}`);
+        } finally {
+          inputEl.value = '';
         }
       };
 
       const handleAttachAudiobook = async (e) => {
-        const file = e.target.files?.[0];
+        const inputEl = e.target;
+        const file = inputEl.files?.[0];
         const targetId = audioTargetBookIdRef.current;
         if (!file || !targetId) return;
-        e.target.value = '';
         showToast('Saving audiobook...');
         try {
           await saveMediaBlob('audiobooks', targetId, file);
@@ -1046,14 +1050,16 @@
           showToast('Audiobook attached!');
         } catch (err) {
           console.error('Failed to save audiobook:', err);
-          showToast(`Could not save audiobook${err?.name ? ` (${err.name})` : ''}`);
+          showToast(`Audio failed: ${err?.name || 'Error'}${err?.message ? ` — ${err.message}` : ''}`);
+        } finally {
+          inputEl.value = '';
         }
       };
 
       const handleImportStandaloneAudiobook = async (e) => {
-        const file = e.target.files?.[0];
+        const inputEl = e.target;
+        const file = inputEl.files?.[0];
         if (!file) return;
-        e.target.value = '';
         showToast('Importing audiobook...');
         try {
           const cleanName = file.name.replace(/\.(mp3|m4a|m4b|mpeg|mpg|wav|ogg)$/i, '').replace(/[_-]+/g, ' ').trim();
@@ -1084,7 +1090,9 @@
           showToast('Audiobook added to shelf!');
         } catch (err) {
           console.error('Failed to import audiobook:', err);
-          showToast(`Could not import audiobook${err?.name ? ` (${err.name})` : ''}`);
+          showToast(`Audio failed: ${err?.name || 'Error'}${err?.message ? ` — ${err.message}` : ''}`);
+        } finally {
+          inputEl.value = '';
         }
       };
 
@@ -1468,7 +1476,7 @@
 
       return (
         <div className="min-h-screen pb-28 max-w-lg mx-auto relative">
-          <input ref={fileInputRef} type="file" accept=".epub" onChange={handleImportEpub} className="hidden" />
+          <input ref={fileInputRef} type="file" accept=".epub,application/epub+zip" onChange={handleImportEpub} className="hidden" />
           <input ref={jsonImportInputRef} type="file" accept="application/json" onChange={handleImportJson} className="hidden" />
           <input ref={audioFileInputRef} type="file" accept="audio/*,.mp3,.m4a,.m4b,.mpeg,.mpg,.wav,.ogg" onChange={handleAttachAudiobook} className="hidden" />
           <input ref={standaloneAudioImportRef} type="file" accept="audio/*,.mp3,.m4a,.m4b,.mpeg,.mpg,.wav,.ogg" onChange={handleImportStandaloneAudiobook} className="hidden" />
@@ -2211,7 +2219,7 @@
             );
           })()}
 
-          {toast && <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full pill-active text-white text-xs font-bold shadow-2xl">{toast}</div>}
+          {toast && <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full pill-active text-white text-xs font-bold shadow-2xl max-w-[90vw] text-center">{toast}</div>}
 
           {activeTab === 'library' && !readerBook && !standaloneAudioBook && (
             <button type="button" onClick={() => setIsAddModalOpen(true)} aria-label="Add book" className="fixed right-5 safe-bottom-fab z-40 w-13 h-13 p-3.5 rounded-full pill-active text-white shadow-2xl flex items-center justify-center cursor-pointer transition-transform active:scale-95">
