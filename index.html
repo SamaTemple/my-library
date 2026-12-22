@@ -282,11 +282,27 @@
       setTimeout(function () {
         s.style.opacity = '0';
         s.style.pointerEvents = 'none';
-      }, 4200);
+      }, 1500);
       setTimeout(function () {
         if (s && s.parentNode) s.parentNode.removeChild(s);
-      }, 4750);
+      }, 2050);
     })();
+  </script>
+
+  <!-- Mobile Error Reporter (shows exact error if something fails to load) -->
+  <div id="mobile-error-box" style="display:none;position:fixed;inset:0;z-index:9999;background:#2a101d;color:#fdf2f8;padding:24px;font-family:monospace;font-size:13px;overflow:auto;">
+    <h2 style="font-size:18px;margin-bottom:8px;color:#f472b6;">App Error</h2>
+    <pre id="mobile-error-text" style="white-space:pre-wrap;word-break:break-word;"></pre>
+  </div>
+  <script>
+    window.addEventListener('error', function (e) {
+      var box = document.getElementById('mobile-error-box');
+      var txt = document.getElementById('mobile-error-text');
+      if (box && txt) {
+        box.style.display = 'block';
+        txt.textContent += (e.message || 'Unknown error') + '\nLine: ' + (e.lineno || '?') + '\n\n';
+      }
+    });
   </script>
 
   <div id="root"></div>
@@ -1017,18 +1033,21 @@
         if (!file || !targetId) return;
         e.target.value = '';
         try {
-          await saveMediaBlob('audiobooks', targetId, file);
+          const arrayBuf = await file.arrayBuffer();
+          const audioBlob = new Blob([arrayBuf], { type: file.type || 'audio/mpeg' });
+          await saveMediaBlob('audiobooks', targetId, audioBlob);
           setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasAudio: true } : b)));
           if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasAudio: true } : s));
           if (readerBook?.id === targetId) {
             setReaderBook((r) => (r ? { ...r, hasAudio: true } : r));
             if (audioUrl) URL.revokeObjectURL(audioUrl);
-            setAudioUrl(URL.createObjectURL(file));
+            setAudioUrl(URL.createObjectURL(audioBlob));
           }
           logActivity('Attached audiobook to book');
           showToast('Audiobook attached!');
-        } catch {
-          showToast('Could not save audiobook');
+        } catch (err) {
+          console.error('Failed to save audiobook:', err);
+          showToast(`Could not save audiobook${err?.name ? ` (${err.name})` : ''}`);
         }
       };
 
@@ -1042,7 +1061,9 @@
           const title = (parts[0] || cleanName || 'Untitled Audiobook').trim();
           const author = parts.length > 1 ? parts.slice(1).join(' - ').trim() : 'Audiobook';
           const id = `book-${Date.now()}`;
-          await saveMediaBlob('audiobooks', id, file);
+          const arrayBuf = await file.arrayBuffer();
+          const audioBlob = new Blob([arrayBuf], { type: file.type || 'audio/mpeg' });
+          await saveMediaBlob('audiobooks', id, audioBlob);
           const newBook = {
             id,
             title,
@@ -1063,8 +1084,9 @@
           setBooks((prev) => [newBook, ...prev]);
           logActivity(`Imported audiobook "${title}"`);
           showToast('Audiobook added to shelf!');
-        } catch {
-          showToast('Could not import audiobook');
+        } catch (err) {
+          console.error('Failed to import audiobook:', err);
+          showToast(`Could not import audiobook${err?.name ? ` (${err.name})` : ''}`);
         }
       };
 
