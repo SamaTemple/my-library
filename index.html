@@ -674,6 +674,7 @@
       const [showChapterDrawer, setShowChapterDrawer] = useState(false);
       const [newChapterName, setNewChapterName] = useState('');
       const [chapterCountInput, setChapterCountInput] = useState('50');
+      const [isVoiceScanning, setIsVoiceScanning] = useState(false);
 
       const fileInputRef = useRef(null);
       const jsonImportInputRef = useRef(null);
@@ -689,6 +690,8 @@
       const seenMoodRecTitlesRef = useRef(new Set());
       const toastTimerRef = useRef(null);
       const lastAudioSaveRef = useRef(0);
+      const speechRecRef = useRef(null);
+      const lastVoiceChapterTimeRef = useRef(-30);
 
       const showToast = (msg) => {
         setToast(msg);
@@ -1379,6 +1382,7 @@
       };
 
       const closeStandaloneAudiobook = () => {
+        stopVoiceChapterScan();
         if (audioElRef.current) audioElRef.current.pause();
         setAudioPlaying(false);
         if (audioUrl) URL.revokeObjectURL(audioUrl);
@@ -1388,6 +1392,7 @@
       };
 
       const closeReader = () => {
+        stopVoiceChapterScan();
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         setIsSpeaking(false);
         if (audioElRef.current) audioElRef.current.pause();
@@ -1465,6 +1470,69 @@
         }));
         setAudioChaptersMap((prev) => ({ ...prev, [bookId]: toc }));
         showToast(`Generated ${count} chapters`);
+      };
+
+      const stopVoiceChapterScan = () => {
+        if (speechRecRef.current) {
+          try { speechRecRef.current.onend = null; speechRecRef.current.stop(); } catch {}
+          speechRecRef.current = null;
+        }
+        setIsVoiceScanning(false);
+      };
+
+      const toggleVoiceChapterScan = (targetBookId) => {
+        const bookId = targetBookId || readerBook?.id || standaloneAudioBook?.id;
+        if (!bookId) return;
+        if (isVoiceScanning) {
+          stopVoiceChapterScan();
+          showToast('Voice chapter scan stopped');
+          return;
+        }
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          showToast('Voice recognition not supported in this browser');
+          return;
+        }
+        try {
+          const rec = new SpeechRecognition();
+          rec.continuous = true;
+          rec.interimResults = false;
+          rec.lang = 'en-US';
+          rec.onresult = (event) => {
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const transcript = (event.results[i][0]?.transcript || '').trim();
+              const match = transcript.match(/\bchapter\s+([a-z0-9\-]+(?:\s+[a-z0-9\-]+){0,3})/i);
+              if (match) {
+                const nowTime = audioElRef.current?.currentTime || 0;
+                if (nowTime - lastVoiceChapterTimeRef.current < 15) continue;
+                lastVoiceChapterTimeRef.current = nowTime;
+                const rawLabel = `Chapter ${match[1].replace(/[.,!?]+$/, '')}`;
+                const marker = { id: `ch-voice-${Date.now()}`, label: rawLabel, time: Math.max(0, Math.floor(nowTime - 1)) };
+                setAudioChaptersMap((prev) => ({
+                  ...prev,
+                  [bookId]: [...(prev[bookId] || []), marker].sort((a, b) => a.time - b.time),
+                }));
+                showToast(`Detected "${rawLabel}"`);
+              }
+            }
+          };
+          rec.onerror = () => {
+            stopVoiceChapterScan();
+            showToast('Voice scan stopped (mic permission needed)');
+          };
+          rec.onend = () => {
+            if (speechRecRef.current) {
+              try { rec.start(); } catch {}
+            }
+          };
+          speechRecRef.current = rec;
+          rec.start();
+          setIsVoiceScanning(true);
+          showToast('Listening for "Chapter ..." as it plays');
+        } catch {
+          stopVoiceChapterScan();
+          showToast('Could not start voice scan');
+        }
       };
 
       const handleReaderSurfaceTap = () => {
@@ -1968,6 +2036,7 @@
                       <div className="flex gap-1.5">
                         <input type="number" min={2} max={200} value={chapterCountInput} onChange={(e) => setChapterCountInput(e.target.value)} placeholder="50" className="w-16 px-2 py-1 rounded-xl bg-white/10 text-xs text-white focus:outline-none" />
                         <button type="button" onClick={() => generateChapterTOC(readerBook.id)} className="px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white cursor-pointer whitespace-nowrap">Auto-Split Ch.</button>
+                        <button type="button" onClick={() => toggleVoiceChapterScan(readerBook.id)} className={`px-2.5 py-1 rounded-xl text-[10px] font-bold cursor-pointer whitespace-nowrap ${isVoiceScanning ? 'pill-active text-white' : 'bg-white/15 text-[#f9a8d4]'}`}>{isVoiceScanning ? 'Stop Listen' : 'Listen "Chapter"'}</button>
                       </div>
                       <div className="flex gap-2">
                         <input type="text" value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="Chapter name..." className="flex-1 px-2.5 py-1 rounded-xl bg-white/10 text-xs text-white focus:outline-none" />
@@ -2089,10 +2158,11 @@
                       <div className="max-h-72 overflow-y-auto divide-y divide-white/5">
                         {chapters.length === 0 ? (
                           <div className="p-4 text-center space-y-2">
-                            <p className="text-[11px] text-[#f9a8d4]/80">No chapters yet. Auto-split this audiobook or mark chapters as you listen.</p>
-                            <div className="flex items-center justify-center gap-1.5">
+                            <p className="text-[11px] text-[#f9a8d4]/80">No chapters yet. Auto-split this audiobook or listen for the narrator to say &ldquo;Chapter ...&rdquo;.</p>
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
                               <input type="number" min={2} max={200} value={chapterCountInput} onChange={(e) => setChapterCountInput(e.target.value)} placeholder="36" className="w-16 px-2.5 py-1 rounded-xl bg-white/10 text-xs text-white focus:outline-none text-center" />
                               <button type="button" onClick={() => generateChapterTOC(standaloneAudioBook.id)} className="px-3 py-1 rounded-xl pill-active text-[11px] font-bold text-white cursor-pointer">Auto-Split</button>
+                              <button type="button" onClick={() => toggleVoiceChapterScan(standaloneAudioBook.id)} className={`px-3 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${isVoiceScanning ? 'pill-active text-white' : 'bg-white/15 text-[#f9a8d4]'}`}>{isVoiceScanning ? 'Stop Listen' : 'Listen "Chapter"'}</button>
                             </div>
                           </div>
                         ) : (
@@ -2117,6 +2187,9 @@
                           <input type="text" value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="Mark chapter name..." className="flex-1 px-2.5 py-1.5 rounded-xl bg-white/10 text-xs text-white focus:outline-none" />
                           <button type="button" onClick={() => addChapterMarker(standaloneAudioBook.id)} className="px-3 py-1.5 rounded-xl pill-active text-[11px] font-bold text-white cursor-pointer whitespace-nowrap">+ Mark</button>
                         </div>
+                        <button type="button" onClick={() => toggleVoiceChapterScan(standaloneAudioBook.id)} className={`w-full py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${isVoiceScanning ? 'pill-active text-white' : 'bg-white/10 hover:bg-white/20 text-[#f9a8d4]'}`}>
+                          {isVoiceScanning ? 'Listening for "Chapter ..." (Tap to Stop)' : 'Listen for "Chapter [Number/Title]"'}
+                        </button>
                         {chapters.length > 0 && (
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5">
