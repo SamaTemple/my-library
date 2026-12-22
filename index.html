@@ -665,6 +665,7 @@
       const audioFileInputRef = useRef(null);
       const audioTargetBookIdRef = useRef(null);
       const standaloneAudioImportRef = useRef(null);
+      const readerContainerRef = useRef(null);
       const renditionRef = useRef(null);
       const epubBookRef = useRef(null);
       const audioElRef = useRef(null);
@@ -1064,6 +1065,59 @@
           showToast('Audiobook added to shelf!');
         } catch {
           showToast('Could not import audiobook');
+        }
+      };
+
+      const handleAddJournalEntry = (e) => {
+        e.preventDefault();
+        if (!journalForm.reflection.trim()) return;
+        const selectedBk = journalForm.bookId ? books.find((b) => b.id === journalForm.bookId) : null;
+        const entry = {
+          id: `j-${Date.now()}`,
+          bookId: journalForm.bookId || '',
+          bookTitle: selectedBk ? selectedBk.title : 'General Note',
+          date: journalForm.date || new Date().toISOString().split('T')[0],
+          quote: journalForm.quote.trim(),
+          reflection: journalForm.reflection.trim(),
+        };
+        setJournalEntries((prev) => [entry, ...prev]);
+        logActivity(`Added journal note (${entry.bookTitle})`);
+        setJournalForm({ bookId: journalForm.bookId, date: new Date().toISOString().split('T')[0], quote: '', reflection: '' });
+        showToast('Reflection saved!');
+      };
+
+      const generateRandomPrompt = async () => {
+        setIsGeneratingPrompt(true);
+        try {
+          const picked = SIMPLE_PROMPTS[Math.floor(Math.random() * SIMPLE_PROMPTS.length)];
+          const isClassic = picked.slug === 'classic_literature';
+          const query = isClassic ? `subject:${picked.slug}` : `subject:${picked.slug} first_publish_year:[2015 TO 2026]`;
+          const page = Math.floor(Math.random() * 5) + 1;
+          const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=25&page=${page}`);
+          const data = await res.json();
+          const docs = (data.docs || []).filter((d) => d.title && (isClassic || (d.first_publish_year && Number(d.first_publish_year) >= 2015)));
+          if (docs.length === 0) { showToast('No matches found — shuffle again'); return; }
+          const choice = docs[Math.floor(Math.random() * docs.length)];
+          const item = {
+            id: `p-${Date.now()}`,
+            prompt: picked.label,
+            title: choice.title,
+            author: choice.author_name?.[0] || 'Unknown Author',
+            year: choice.first_publish_year || '',
+            coverUrl: choice.cover_i ? `https://covers.openlibrary.org/b/id/${choice.cover_i}-L.jpg` : '',
+            genre: picked.label,
+            summary: choice.first_sentence?.[0] || 'Discovered via Open Library.',
+            totalPages: choice.number_of_pages_median || 320,
+            accentColor: FALLBACK_COLORS[Math.floor(Math.random() * FALLBACK_COLORS.length)],
+            tags: [picked.tag],
+          };
+          setCurrentPrompt(item);
+          setPromptHistory((prev) => [item, ...prev].slice(0, 30));
+          logActivity(`Drew prompt: "${item.title}"`);
+        } catch {
+          showToast('Could not fetch prompt');
+        } finally {
+          setIsGeneratingPrompt(false);
         }
       };
 
@@ -1813,6 +1867,120 @@
                   <button type="submit" className="w-full py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer">Save to Library</button>
                 </form>
               </div>
+            </div>
+          )}
+
+          {readerBook && (
+            <div className="fixed inset-0 z-50 flex flex-col w-full h-[100dvh] overflow-hidden" style={{ backgroundColor: readerThemePalette.bg }}>
+              {readerControlsVisible && (
+                <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between gap-2 flex-shrink-0" style={{ backgroundColor: readerThemePalette.bar, paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))' }}>
+                  <button type="button" onClick={closeReader} className="text-[#f9a8d4] inline-flex items-center gap-1 text-xs font-bold cursor-pointer flex-shrink-0">
+                    <Icon name="ChevronLeft" size={18} /><span>Close</span>
+                  </button>
+                  <span className="font-serif text-sm font-bold text-white truncate min-w-0">{readerBook.title}</span>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <button type="button" onClick={toggleReadAloud} className={`px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${isSpeaking ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4]'}`}>
+                      <Icon name={isSpeaking ? 'Square' : 'Headphones'} size={13} /><span>{isSpeaking ? 'Stop' : 'Listen'}</span>
+                    </button>
+                    <button type="button" onClick={() => { audioTargetBookIdRef.current = readerBook.id; audioFileInputRef.current?.click(); }} className="px-2 py-1 rounded-full bg-white/10 text-[#f9a8d4] text-[11px] font-bold whitespace-nowrap cursor-pointer">Audio</button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex-1 min-h-0 w-full relative overflow-y-auto overflow-x-hidden" style={{ backgroundColor: readerThemePalette.bg, WebkitOverflowScrolling: 'touch' }} onClick={handleReaderSurfaceTap}>
+                {readerLoading && <div className="absolute inset-0 flex items-center justify-center bg-[#2a101d]/80 text-white text-sm z-10">Opening book...</div>}
+                <div ref={readerContainerRef} className="w-full h-full" />
+              </div>
+
+              {!readerControlsVisible && (
+                <div
+                  className="fixed right-4 z-20 px-2.5 py-1 rounded-full text-[10px] font-semibold backdrop-blur-md pointer-events-none opacity-75"
+                  style={{
+                    bottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
+                    backgroundColor: readerThemePalette.bar,
+                    color: readerThemePalette.text,
+                  }}
+                >
+                  Page {epubProgress.page}{epubProgress.totalPages > 0 ? ` / ${epubProgress.totalPages}` : ''}
+                  {epubProgress.chapterLeft !== null ? ` • ${epubProgress.chapterLeft} left in ch.` : ''} • {epubProgress.percent}%
+                </div>
+              )}
+
+              {audioUrl && (
+                <div className={readerControlsVisible ? 'bg-[#2a101d] border-t border-white/10 px-4 py-2.5 space-y-2' : 'hidden'}>
+                  <audio
+                    ref={audioElRef}
+                    src={audioUrl}
+                    onLoadedMetadata={(e) => {
+                      const el = e.currentTarget;
+                      setAudioDuration(el.duration || 0);
+                      const saved = audioProgressMap[readerBook.id];
+                      if (saved && saved > 0 && saved < (el.duration || Infinity)) { el.currentTime = saved; setAudioCurrentTime(saved); }
+                    }}
+                    onTimeUpdate={(e) => {
+                      const t = e.currentTarget.currentTime || 0;
+                      setAudioCurrentTime(t);
+                      setAudioProgressMap((prev) => ({ ...prev, [readerBook.id]: t }));
+                    }}
+                    onEnded={() => setAudioPlaying(false)}
+                  />
+                  <div className="flex items-center gap-3">
+                    <button type="button" onClick={toggleAudioPlayback} className="w-9 h-9 rounded-full pill-active text-white flex items-center justify-center cursor-pointer"><Icon name={audioPlaying ? 'Pause' : 'Play'} size={16} /></button>
+                    <input type="range" min={0} max={audioDuration || 1} value={audioCurrentTime} onChange={(e) => { const t = Number(e.target.value); if (audioElRef.current) audioElRef.current.currentTime = t; setAudioCurrentTime(t); }} className="flex-1 accent-[#ec4899]" />
+                    <span className="text-[10px] font-mono text-[#f9a8d4] whitespace-nowrap">{formatSeconds(audioCurrentTime)} / {formatSeconds(audioDuration)}</span>
+                    <button type="button" onClick={cycleAudioSpeed} className="px-2 py-1 rounded-full bg-white/10 text-[10px] font-bold text-white cursor-pointer">{audioSpeed}x</button>
+                    <button type="button" onClick={() => setShowChapterDrawer((v) => !v)} className="px-2 py-1 rounded-full bg-white/10 text-[10px] font-bold text-[#f9a8d4] cursor-pointer">Ch.</button>
+                  </div>
+                  {showChapterDrawer && (
+                    <div className="bg-[#1a0b12] rounded-2xl p-3 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] text-[#f9a8d4] font-bold">
+                        <span>Table of Contents ({(audioChaptersMap[readerBook.id] || []).length})</span>
+                        <button type="button" onClick={() => setShowChapterDrawer(false)} className="text-white/70 hover:text-white cursor-pointer">Close</button>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input type="number" min={2} max={200} value={chapterCountInput} onChange={(e) => setChapterCountInput(e.target.value)} placeholder="50" className="w-16 px-2 py-1 rounded-xl bg-white/10 text-xs text-white focus:outline-none" />
+                        <button type="button" onClick={() => generateChapterTOC(readerBook.id)} className="px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white cursor-pointer whitespace-nowrap">Auto-Split Ch.</button>
+                      </div>
+                      <div className="flex gap-2">
+                        <input type="text" value={newChapterName} onChange={(e) => setNewChapterName(e.target.value)} placeholder="Chapter name..." className="flex-1 px-2.5 py-1 rounded-xl bg-white/10 text-xs text-white focus:outline-none" />
+                        <button type="button" onClick={() => addChapterMarker(readerBook.id)} className="px-3 py-1 rounded-xl pill-active text-[11px] font-bold text-white cursor-pointer">+ Mark Here</button>
+                      </div>
+                      <div className="max-h-40 overflow-y-auto space-y-1">
+                        {(audioChaptersMap[readerBook.id] || []).length === 0 ? (
+                          <p className="text-[10px] text-[#f9a8d4]/70 py-1">Add custom markers or tap Auto-Split Ch. (e.g. 50) to jump to any chapter.</p>
+                        ) : (
+                          (audioChaptersMap[readerBook.id] || []).map((ch) => (
+                            <button key={ch.id} type="button" onClick={() => { if (audioElRef.current) { audioElRef.current.currentTime = ch.time; audioElRef.current.play().catch(() => {}); setAudioPlaying(true); } setAudioCurrentTime(ch.time); }} className="w-full text-left px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-[11px] text-[#fce7f3] flex justify-between cursor-pointer">
+                              <span>{ch.label}</span><span className="font-mono text-[#f9a8d4]">{formatSeconds(ch.time)}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {readerControlsVisible && (
+                <div className="px-4 py-2 border-t border-white/10 space-y-1.5 flex-shrink-0" style={{ backgroundColor: readerThemePalette.bar, paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
+                  <div className="flex items-center justify-between text-[10px] opacity-80" style={{ color: readerThemePalette.text }}>
+                    <span>Page {epubProgress.page}{epubProgress.totalPages > 0 ? ` of ${epubProgress.totalPages}` : ''}</span>
+                    <span>{epubProgress.chapterLeft !== null ? `${epubProgress.chapterLeft} ${epubProgress.chapterLeft === 1 ? 'page' : 'pages'} left in ch.` : `${epubProgress.percent}%`}</span>
+                    <span>{epubProgress.percent}%</span>
+                  </div>
+                  <div className="w-full h-1 rounded-full bg-white/15 overflow-hidden">
+                    <div className="h-full pill-active transition-all duration-300" style={{ width: `${epubProgress.percent}%` }} />
+                  </div>
+                  <div className="flex items-center justify-between pt-0.5">
+                    <button type="button" onClick={() => renditionRef.current?.prev()} className="px-4 py-1.5 rounded-full bg-white/10 text-xs text-white font-semibold cursor-pointer">← Prev</button>
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={() => { const next = Math.max(80, readerFontSize - 10); setReaderFontSize(next); renditionRef.current?.themes.fontSize(`${next}%`); }} className="px-2.5 py-1 rounded-full bg-white/10 text-xs text-white cursor-pointer">A-</button>
+                      <button type="button" onClick={() => { const next = Math.min(160, readerFontSize + 10); setReaderFontSize(next); renditionRef.current?.themes.fontSize(`${next}%`); }} className="px-2.5 py-1 rounded-full bg-white/10 text-xs text-white cursor-pointer">A+</button>
+                    </div>
+                    <button type="button" onClick={() => renditionRef.current?.next()} className="px-4 py-1.5 rounded-full bg-white/10 text-xs text-white font-semibold cursor-pointer">Next →</button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
