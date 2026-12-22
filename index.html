@@ -750,6 +750,51 @@
         toastTimerRef.current = setTimeout(() => setToast(''), 3400);
       };
 
+      const readerThemePalette = useMemo(() => {
+        switch (theme) {
+          case 'lavender': return { bg: '#170d20', text: '#f5f3ff', bar: '#211230' };
+          case 'sage': return { bg: '#0d1f1b', text: '#ecfdf5', bar: '#132b25' };
+          case 'latte': return { bg: '#241712', text: '#fffbeb', bar: '#2e1d17' };
+          case 'bw': return { bg: '#0b0b0b', text: '#ffffff', bar: '#141414' };
+          default: return { bg: '#2a101d', text: '#fdf2f8', bar: '#331323' };
+        }
+      }, [theme]);
+
+      useEffect(() => {
+        if (!isGoalTimerRunning) return;
+        const id = setInterval(() => setGoalTimerSeconds((s) => s + 1), 1000);
+        return () => clearInterval(id);
+      }, [isGoalTimerRunning]);
+
+      useEffect(() => {
+        if (!isBookTimerRunning) return;
+        const id = setInterval(() => setBookTimerSeconds((s) => s + 1), 1000);
+        return () => clearInterval(id);
+      }, [isBookTimerRunning]);
+
+      const logReadingSession = (minutes) => {
+        const today = new Date().toISOString().split('T')[0];
+        setReadingLogs((prev) => [{ id: `log-${Date.now()}`, date: today, minutes }, ...prev]);
+        logActivity(`Logged ${minutes} min of reading`);
+        showToast(`Logged ${minutes} min!`);
+      };
+
+      const todayStr = new Date().toISOString().split('T')[0];
+      const liveMinutesToday = useMemo(() => {
+        const logged = readingLogs
+          .filter((l) => l.date === todayStr)
+          .reduce((sum, l) => sum + (Number(l.minutes) || 0), 0);
+        return logged + goalTimerSeconds / 60;
+      }, [readingLogs, todayStr, goalTimerSeconds]);
+
+      const goalProgressPct = Math.min(100, Math.round((liveMinutesToday / Math.max(1, dailyGoalMinutes)) * 100));
+
+      const formatTimer = (sec) => {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      };
+
       const logActivity = (message) => {
         setActivityHistory((prev) => [
           { id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, message, date: new Date().toISOString() },
