@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>akwụkwọ — My Library</title>
+
+  <!-- iOS Home Screen & Standalone PWA Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="akwụkwọ" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#2a101d" />
+
+  <link
+    rel="apple-touch-startup-image"
+    media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2)"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='828' height='1792' viewBox='0 0 828 1792'%3E%3Crect width='828' height='1792' fill='%232a101d'/%3E%3Cg transform='translate(314,720) scale(2)'%3E%3Ccircle cx='50' cy='50' r='46' fill='%234f1e36' stroke='%23f9a8d4' stroke-width='2.5'/%3E%3Cpath d='M22 86 C22 52 78 52 78 86 Z' fill='%23f9a8d4'/%3E%3Ccircle cx='50' cy='39' r='22' fill='%232b1610'/%3E%3Ccircle cx='50' cy='45' r='19' fill='%238d5524'/%3E%3Ccircle cx='41' cy='44' r='9.5' fill='none' stroke='%23fdf2f8' stroke-width='2.8'/%3E%3Ccircle cx='59' cy='44' r='9.5' fill='none' stroke='%23fdf2f8' stroke-width='2.8'/%3E%3Ccircle cx='41' cy='44' r='3' fill='%231e0f0a'/%3E%3Ccircle cx='59' cy='44' r='3' fill='%231e0f0a'/%3E%3Cpath d='M16 58 Q50 48 84 58 L84 86 Q50 76 16 86 Z' fill='%23ec4899'/%3E%3Cline x1='50' y1='53' x2='50' y2='81' stroke='%239d174d' stroke-width='3'/%3E%3C/g%3E%3Ctext x='414' y='1005' text-anchor='middle' font-family='Georgia, serif' font-size='76' font-weight='700' fill='%23fdf2f8'%3Eakw%E1%BB%A5kw%E1%BB%8D%3C/text%3E%3C/svg%3E"
+  />
+  <link
+    rel="apple-touch-startup-image"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1170' height='2532' viewBox='0 0 1170 2532'%3E%3Crect width='1170' height='2532' fill='%232a101d'/%3E%3Cg transform='translate(460,1040) scale(2.5)'%3E%3Ccircle cx='50' cy='50' r='46' fill='%234f1e36' stroke='%23f9a8d4' stroke-width='2.5'/%3E%3Cpath d='M22 86 C22 52 78 52 78 86 Z' fill='%23f9a8d4'/%3E%3Ccircle cx='50' cy='39' r='22' fill='%232b1610'/%3E%3Ccircle cx='50' cy='45' r='19' fill='%238d5524'/%3E%3Ccircle cx='41' cy='44' r='9.5' fill='none' stroke='%23fdf2f8' stroke-width='2.8'/%3E%3Ccircle cx='59' cy='44' r='9.5' fill='none' stroke='%23fdf2f8' stroke-width='2.8'/%3E%3Ccircle cx='41' cy='44' r='3' fill='%231e0f0a'/%3E%3Ccircle cx='59' cy='44' r='3' fill='%231e0f0a'/%3E%3Cpath d='M16 58 Q50 48 84 58 L84 86 Q50 76 16 86 Z' fill='%23ec4899'/%3E%3Cline x1='50' y1='53' x2='50' y2='81' stroke='%239d174d' stroke-width='3'/%3E%3C/g%3E%3Ctext x='585' y='1385' text-anchor='middle' font-family='Georgia, serif' font-size='92' font-weight='700' fill='%23fdf2f8'%3Eakw%E1%BB%A5kw%E1%BB%8D%3C/text%3E%3C/svg%3E"
+  />
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%232a101d'/%3E%3Ccircle cx='90' cy='72' r='40' fill='%232b1610'/%3E%3Ccircle cx='90' cy='79' r='31' fill='%238d5524'/%3E%3Cpath d='M42 132 C42 94 138 94 138 132 L138 156 L42 156 Z' fill='%23f9a8d4'/%3E%3Ccircle cx='75' cy='78' r='13.5' fill='none' stroke='%23fdf2f8' stroke-width='4.5'/%3E%3Ccircle cx='105' cy='78' r='13.5' fill='none' stroke='%23fdf2f8' stroke-width='4.5'/%3E%3Cline x1='88.5' y1='78' x2='91.5' y2='78' stroke='%23fdf2f8' stroke-width='4'/%3E%3Ccircle cx='75' cy='78' r='4.6' fill='%231e0f0a'/%3E%3Ccircle cx='105' cy='78' r='4.6' fill='%231e0f0a'/%3E%3Cpath d='M32 104 Q90 88 148 104 L148 162 Q90 146 32 162 Z' fill='%23ec4899'/%3E%3Cline x1='90' y1='96' x2='90' y2='154' stroke='%239d174d' stroke-width='4.5'/%3E%3C/svg%3E"
+  />
+
+  <!-- Google Fonts: Playfair Display & Quicksand -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Quicksand:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Quicksand', 'system-ui', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+<!-- React 18 & ReactDOM UMD -->
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- JSZip & epub.js for DRM-Free EPUB Reader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+
+  <!-- PDF.js for PDF Book Reader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+
+  <!-- Firebase Cloud Sync (optional environment config) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__cloudSync = {
+      ready: false,
+      user: null,
+      db: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'akwukwo-library',
+      async init() {
+        try {
+          if (typeof __firebase_config === 'undefined') return false;
+          const firebaseConfig = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          const db = getFirestore(app);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          this.user = auth.currentUser;
+          this.db = db;
+          this.ready = Boolean(this.user && this.db);
+          return this.ready;
+        } catch (err) {
+          console.warn('Cloud sync unavailable:', err);
+          return false;
+        }
+      },
+      async saveState(stateObj) {
+        if (!this.ready || !this.user || !this.db) return false;
+        try {
+          const ref = doc(this.db, 'artifacts', this.appId, 'users', this.user.uid, 'library', 'state');
+          await setDoc(ref, { ...stateObj, updatedAt: Date.now() }, { merge: true });
+          return true;
+        } catch (err) {
+          console.warn('Cloud save failed:', err);
+          return false;
+        }
+      },
+      async loadState() {
+        if (!this.ready || !this.user || !this.db) return null;
+        try {
+          const ref = doc(this.db, 'artifacts', this.appId, 'users', this.user.uid, 'library', 'state');
+          const snap = await getDoc(ref);
+          return snap.exists() ? snap.data() : null;
+        } catch (err) {
+          console.warn('Cloud load failed:', err);
+          return null;
+        }
+      }
+    };
+  </script>
+</head>
+<body data-theme="bw">
+
+  <!-- Mobile Error Reporter -->
+  <div id="mobile-error-box" style="display:none;position:fixed;inset:0;z-index:9999;background:#2a101d;color:#fdf2f8;padding:24px;font-family:monospace;font-size:13px;overflow:auto;">
+    <h2 style="font-size:18px;margin-bottom:8px;color:#f472b6;">App Error</h2>
+    <pre id="mobile-error-text" style="white-space:pre-wrap;word-break:break-word;"></pre>
+  </div>
+  <script>
+    window.addEventListener('error', function (e) {
+      if (e.message && (
+        e.message.includes('ResizeObserver loop completed with undelivered notifications') ||
+        e.message.includes('ResizeObserver loop limit exceeded')
+      )) {
+        e.stopImmediatePropagation();
+        return;
+      }
+      var box = document.getElementById('mobile-error-box');
+      var txt = document.getElementById('mobile-error-text');
+      if (box && txt) {
+        box.style.display = 'block';
+        txt.textContent += (e.message || 'Unknown error') + '\nLine: ' + (e.lineno || '?') + '\n\n';
+      }
+    });
+  </script>
+
+<div id="root"></div>
+
+  <!-- Modular source files (order matters) -->
+  <script type="text/babel" src="js/constants.js"></script>
+  <script type="text/babel" src="js/utils.js"></script>
+  <script type="text/babel" src="js/components/Icon.js"></script>
+  <script type="text/babel" src="js/components/ReaderAvatarMascot.js"></script>
+  <script type="text/babel" src="js/components/BookCover.js"></script>
+  <script type="text/babel" src="js/components/Trinkets.js"></script>
+  <script type="text/babel" src="js/App.js"></script>
+  <script type="text/babel" src="js/main.js"></script>
+</body>
+</html>
