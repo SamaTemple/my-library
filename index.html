@@ -717,10 +717,16 @@
 
       const [journalForm, setJournalForm] = useState({
         bookId: '',
+        title: '',
+        mood: '',
         date: new Date().toISOString().split('T')[0],
         quote: '',
         reflection: '',
       });
+      const [journalMode, setJournalMode] = useState('personal');
+      const [journalFilter, setJournalFilter] = useState('all');
+      const [highlightDraft, setHighlightDraft] = useState(null);
+      const [readerAudioActive, setReaderAudioActive] = useState(false);
       const [selectedCalendarDate, setSelectedCalendarDate] = useState(new Date().toISOString().split('T')[0]);
       const [calendarMonth, setCalendarMonth] = useState(() => {
         const now = new Date();
@@ -1002,8 +1008,14 @@
       }, [filteredBooks]);
 
       const filteredJournal = useMemo(() => {
-        return [...journalEntries].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      }, [journalEntries]);
+        return [...journalEntries]
+          .filter((e) => {
+            if (journalFilter === 'personal') return e.type === 'personal' || (!e.bookId && !e.type);
+            if (journalFilter === 'book') return e.type === 'book' || Boolean(e.bookId);
+            return true;
+          })
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      }, [journalEntries, journalFilter]);
 
       const handleAddTag = () => {
         const trimmed = newTagInput.trim();
@@ -1407,19 +1419,23 @@
       const handleAddJournalEntry = (e) => {
         e.preventDefault();
         if (!journalForm.reflection.trim()) return;
-        const selectedBk = journalForm.bookId ? books.find((b) => b.id === journalForm.bookId) : null;
+        const isPersonal = journalMode === 'personal';
+        const selectedBk = !isPersonal && journalForm.bookId ? books.find((b) => b.id === journalForm.bookId) : null;
         const entry = {
           id: `j-${Date.now()}`,
-          bookId: journalForm.bookId || '',
-          bookTitle: selectedBk ? selectedBk.title : 'General Note',
+          type: isPersonal ? 'personal' : 'book',
+          title: isPersonal ? (journalForm.title.trim() || 'Journal Entry') : '',
+          mood: isPersonal ? journalForm.mood : '',
+          bookId: isPersonal ? '' : (journalForm.bookId || ''),
+          bookTitle: isPersonal ? (journalForm.title.trim() || 'Personal Journal') : (selectedBk ? selectedBk.title : 'General Note'),
           date: journalForm.date || new Date().toISOString().split('T')[0],
-          quote: journalForm.quote.trim(),
+          quote: isPersonal ? '' : journalForm.quote.trim(),
           reflection: journalForm.reflection.trim(),
         };
         setJournalEntries((prev) => [entry, ...prev]);
-        logActivity(`Added journal note (${entry.bookTitle})`);
-        setJournalForm({ bookId: journalForm.bookId, date: new Date().toISOString().split('T')[0], quote: '', reflection: '' });
-        showToast('Reflection saved!');
+        logActivity(isPersonal ? `Wrote journal entry "${entry.title}"` : `Added book note (${entry.bookTitle})`);
+        setJournalForm({ bookId: journalForm.bookId, title: '', mood: '', date: new Date().toISOString().split('T')[0], quote: '', reflection: '' });
+        showToast('Journal entry saved!');
       };
 
       const generateRandomPrompt = async () => {
@@ -1790,6 +1806,8 @@
         setReaderBook(null);
         setShowEpubTocDrawer(false);
         setEpubToc([]);
+        setReaderAudioActive(false);
+        setHighlightDraft(null);
         renditionRef.current = null;
         epubBookRef.current = null;
       };
@@ -1814,19 +1832,31 @@
           const iframeWin = renditionRef.current?.getContents()?.[0]?.window;
           selectedText = iframeWin?.getSelection?.()?.toString?.()?.trim() || '';
         } catch {}
-        const entry = {
-          id: `j-${Date.now()}`,
+        setHighlightDraft({
           bookId: readerBook.id,
           bookTitle: readerBook.title,
-          date: new Date().toISOString().split('T')[0],
           quote: selectedText || '',
-          reflection: selectedText
-            ? `Saved quote from page ${epubProgress.page} (${epubProgress.percent}%).`
-            : `Bookmark saved at page ${epubProgress.page}${epubProgress.totalPages > 0 ? ` of ${epubProgress.totalPages}` : ''} (${epubProgress.percent}%).`,
+          reflection: selectedText ? '' : `Bookmark at page ${epubProgress.page}${epubProgress.totalPages > 0 ? ` of ${epubProgress.totalPages}` : ''} (${epubProgress.percent}%).`,
+          date: new Date().toISOString().split('T')[0],
+        });
+      };
+
+      const handleConfirmHighlightJournal = (e) => {
+        e.preventDefault();
+        if (!highlightDraft) return;
+        const entry = {
+          id: `j-${Date.now()}`,
+          type: 'book',
+          bookId: highlightDraft.bookId,
+          bookTitle: highlightDraft.bookTitle,
+          date: highlightDraft.date || new Date().toISOString().split('T')[0],
+          quote: (highlightDraft.quote || '').trim(),
+          reflection: (highlightDraft.reflection || '').trim() || `Highlighted in ${highlightDraft.bookTitle}.`,
         };
         setJournalEntries((prev) => [entry, ...prev]);
-        logActivity(`Bookmarked "${readerBook.title}" to Journal`);
-        showToast(selectedText ? 'Quote saved to Journal!' : 'Bookmark saved to Journal!');
+        logActivity(`Highlighted quote in "${highlightDraft.bookTitle}"`);
+        setHighlightDraft(null);
+        showToast('Highlight saved to Journal!');
       };
 
       const toggleReadAloud = () => {
@@ -1992,7 +2022,7 @@
                   <Icon name="Headphones" size={14} /><span>Import Audio</span>
                 </button>
                 {[{ id: 'all', label: 'All' }, { id: 'reading', label: 'Reading' }, { id: 'up-next', label: 'Up Next' }, { id: 'finished', label: 'Finished' }, { id: 'dnf', label: 'DNF' }].map((f) => (
-                  <button key={f.id} type="button" onClick={() => setStatusFilter(f.id)} className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition ${statusFilter === f.id ? 'pill-active text-white' : 'bg-white/10 theme-text-muted hover:bg-white/15'}`}>
+                  <button key={f.id} type="button" onClick={() => setStatusFilter(f.id)} className={`px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition whitespace-nowrap ${statusFilter === f.id ? 'pill-active text-white' : 'bg-white/10 theme-text-muted hover:bg-white/15'}`}>
                     {f.label}
                   </button>
                 ))}
@@ -2204,36 +2234,72 @@
               </div>
 
               <form onSubmit={handleAddJournalEntry} className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
-                <h2 className="font-serif text-lg font-bold text-white">New Reflection</h2>
-                <div className="grid grid-cols-2 gap-2">
-                  <select value={journalForm.bookId} onChange={(e) => setJournalForm((f) => ({ ...f, bookId: e.target.value }))} className="px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none">
-                    <option value="">General Note</option>
-                    {books.map((b) => (<option key={b.id} value={b.id}>{b.title}</option>))}
-                  </select>
-                  <input type="date" value={journalForm.date} onChange={(e) => setJournalForm((f) => ({ ...f, date: e.target.value }))} className="px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-serif text-lg font-bold text-white">New Entry</h2>
+                  <div className="inline-flex rounded-full bg-[#2a101d] p-1 border border-[#f9a8d4]/20">
+                    <button type="button" onClick={() => setJournalMode('personal')} className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${journalMode === 'personal' ? 'pill-active text-white' : 'text-[#f9a8d4]'}`}>Journal</button>
+                    <button type="button" onClick={() => setJournalMode('book')} className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${journalMode === 'book' ? 'pill-active text-white' : 'text-[#f9a8d4]'}`}>Book Note</button>
+                  </div>
                 </div>
-                <input type="text" value={journalForm.quote} onChange={(e) => setJournalForm((f) => ({ ...f, quote: e.target.value }))} placeholder="Favorite quote (optional)..." className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white italic focus:outline-none" />
-                <textarea rows={3} required value={journalForm.reflection} onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))} placeholder="Write your thoughts..." className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
-                <button type="submit" className="w-full py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer">Save Reflection</button>
+
+                {journalMode === 'personal' ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="text" value={journalForm.title} onChange={(e) => setJournalForm((f) => ({ ...f, title: e.target.value }))} placeholder="Entry title (optional)..." className="px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
+                      <input type="date" value={journalForm.date} onChange={(e) => setJournalForm((f) => ({ ...f, date: e.target.value }))} className="px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['😊 Happy', '🌙 Reflective', '☕ Cozy', '💭 Pensive', '✨ Inspired'].map((m) => (
+                        <button key={m} type="button" onClick={() => setJournalForm((f) => ({ ...f, mood: f.mood === m ? '' : m }))} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition ${journalForm.mood === m ? 'pill-active border-transparent text-white' : 'bg-white/5 border-[#f9a8d4]/20 text-[#f9a8d4]'}`}>{m}</button>
+                      ))}
+                    </div>
+                    <textarea rows={5} required value={journalForm.reflection} onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))} placeholder="Dear journal, what's on your mind today?" className="w-full px-3.5 py-2.5 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white leading-relaxed focus:outline-none" />
+                  </>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <select value={journalForm.bookId} onChange={(e) => setJournalForm((f) => ({ ...f, bookId: e.target.value }))} className="px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none">
+                        <option value="">General Note</option>
+                        {books.map((b) => (<option key={b.id} value={b.id}>{b.title}</option>))}
+                      </select>
+                      <input type="date" value={journalForm.date} onChange={(e) => setJournalForm((f) => ({ ...f, date: e.target.value }))} className="px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
+                    </div>
+                    <input type="text" value={journalForm.quote} onChange={(e) => setJournalForm((f) => ({ ...f, quote: e.target.value }))} placeholder="Highlighted quote (optional)..." className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white italic focus:outline-none" />
+                    <textarea rows={3} required value={journalForm.reflection} onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))} placeholder="Write your thoughts on this book..." className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
+                  </>
+                )}
+
+                <button type="submit" className="w-full py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer">
+                  {journalMode === 'personal' ? 'Save Journal Entry' : 'Save Book Note'}
+                </button>
               </form>
 
               <div className="space-y-3">
-                <h2 className="text-base font-bold text-white">Saved Reflections ({filteredJournal.length})</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-white">Entries ({filteredJournal.length})</h2>
+                  <div className="flex items-center gap-1">
+                    {[{ id: 'all', label: 'All' }, { id: 'personal', label: 'Journal' }, { id: 'book', label: 'Books' }].map((f) => (
+                      <button key={f.id} type="button" onClick={() => setJournalFilter(f.id)} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${journalFilter === f.id ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4]'}`}>{f.label}</button>
+                    ))}
+                  </div>
+                </div>
                 {filteredJournal.length === 0 ? (
-                  <p className="text-xs text-[#f9a8d4]/75 text-center py-4">Your saved reflections will appear here.</p>
+                  <p className="text-xs text-[#f9a8d4]/75 text-center py-4">Your saved entries will appear here.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {filteredJournal.map((entry) => {
                       const bk = entry.bookId ? books.find((b) => b.id === entry.bookId) : null;
-                      const displayTitle = bk ? bk.title : entry.bookTitle || 'General Note';
+                      const displayTitle = entry.type === 'personal'
+                        ? (entry.title || 'Journal Entry')
+                        : (bk ? bk.title : entry.bookTitle || 'General Note');
                       return (
                         <div key={entry.id} className="theme-card rounded-2xl border p-4 space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px] text-[#f9a8d4]">
-                            <span className="font-bold">{displayTitle}</span>
-                            <span>{entry.date}</span>
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-[#f9a8d4]">
+                            <span className="font-bold truncate">{displayTitle}</span>
+                            <span className="flex-shrink-0">{entry.mood ? `${entry.mood} • ` : ''}{entry.date}</span>
                           </div>
-                          {entry.quote && <p className="text-xs italic text-[#f9a8d4]/90">“{entry.quote}”</p>}
-                          <p className="text-xs text-[#fce7f3] leading-relaxed">{entry.reflection}</p>
+                          {entry.quote && <p className="text-xs italic text-[#f9a8d4]/90 border-l-2 border-[#f472b6]/60 pl-2.5">“{entry.quote}”</p>}
+                          <p className="text-xs text-[#fce7f3] leading-relaxed whitespace-pre-wrap">{entry.reflection}</p>
                         </div>
                       );
                     })}
@@ -2490,53 +2556,163 @@
             <div className="fixed inset-0 z-50 flex flex-col w-full h-[100dvh] overflow-hidden" style={{ backgroundColor: readerThemePalette.bg }}>
               {readerControlsVisible && (
                 <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between gap-2 flex-shrink-0" style={{ backgroundColor: readerThemePalette.bar, paddingTop: 'calc(0.5rem + env(safe-area-inset-top, 0px))' }}>
-                  <button type="button" onClick={closeReader} className="text-[#f9a8d4] inline-flex items-center gap-1 text-xs font-bold cursor-pointer flex-shrink-0">
+                  <button type="button" onClick={closeReader} className="px-2 py-1.5 rounded-full hover:bg-white/10 text-[#f9a8d4] inline-flex items-center gap-1 text-xs font-bold cursor-pointer flex-shrink-0">
                     <Icon name="ChevronLeft" size={18} /><span>Close</span>
                   </button>
                   <span className="font-serif text-sm font-bold text-white truncate min-w-0">{readerBook.title}</span>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <button type="button" onClick={() => setShowEpubTocDrawer((v) => !v)} className={`px-2 py-1 rounded-full text-[11px] font-bold cursor-pointer ${showEpubTocDrawer ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4]'}`}>TOC</button>
-                    <button type="button" onClick={handleSaveEpubQuoteToJournal} className="px-2 py-1 rounded-full bg-white/10 text-[#f9a8d4] text-[11px] font-bold cursor-pointer" title="Save bookmark or selected quote to Journal">
-                      <Icon name="Bookmark" size={13} />
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <button type="button" onClick={() => setShowEpubTocDrawer((v) => !v)} className={`p-2 rounded-full cursor-pointer transition ${showEpubTocDrawer ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4] hover:bg-white/20'}`} title="Table of Contents" aria-label="Table of Contents">
+                      <Icon name="List" size={15} />
                     </button>
-                    <button type="button" onClick={toggleReadAloud} className={`px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${isSpeaking ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4]'}`}>
-                      <Icon name={isSpeaking ? 'Square' : 'Headphones'} size={13} />
+                    <button type="button" onClick={handleSaveEpubQuoteToJournal} className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-[#f9a8d4] cursor-pointer transition" title="Highlight & add journal entry" aria-label="Highlight and journal">
+                      <Icon name="Highlighter" size={15} />
                     </button>
-                    <button type="button" onClick={() => { audioTargetBookIdRef.current = readerBook.id; audioFileInputRef.current?.click(); }} className="px-2 py-1 rounded-full bg-white/10 text-[#f9a8d4] text-[11px] font-bold whitespace-nowrap cursor-pointer">Audio</button>
-                  </div>
-                </div>
-              )}
-
-              {showEpubTocDrawer && readerControlsVisible && (
-                <div className="max-h-56 overflow-y-auto px-4 py-2 border-b border-white/10 space-y-1 flex-shrink-0" style={{ backgroundColor: readerThemePalette.bar }}>
-                  <div className="flex items-center justify-between text-[11px] font-bold text-[#f9a8d4] pb-1">
-                    <span>Table of Contents ({epubToc.length})</span>
-                    <button type="button" onClick={() => setShowEpubTocDrawer(false)} className="text-white/70 cursor-pointer">Close</button>
-                  </div>
-                  {epubToc.length === 0 ? (
-                    <p className="text-[11px] text-[#f9a8d4]/70 py-1">No chapters listed in this EPUB.</p>
-                  ) : (
-                    epubToc.map((it, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => { renditionRef.current?.display(it.href); setShowEpubTocDrawer(false); }}
-                        className="w-full text-left py-1.5 px-2 rounded-lg hover:bg-white/10 text-xs text-[#fce7f3] truncate cursor-pointer"
-                        style={{ paddingLeft: `${8 + it.depth * 12}px` }}
-                      >
-                        {it.label}
+                    {audioUrl ? (
+                      <button type="button" onClick={() => setReaderAudioActive((v) => !v)} className={`p-2 rounded-full cursor-pointer transition ${readerAudioActive ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4] hover:bg-white/20'}`} title={readerAudioActive ? 'Switch to Book View' : 'Switch to Audiobook View'} aria-label="Switch between EPUB and Audiobook">
+                        <Icon name={readerAudioActive ? 'BookOpen' : 'Headphones'} size={15} />
                       </button>
-                    ))
-                  )}
+                    ) : (
+                      <button type="button" onClick={() => { audioTargetBookIdRef.current = readerBook.id; audioFileInputRef.current?.click(); }} className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-[#f9a8d4] cursor-pointer transition" title="Attach Audiobook" aria-label="Attach Audiobook">
+                        <Icon name="Headphones" size={15} />
+                      </button>
+                    )}
+                    <button type="button" onClick={toggleReadAloud} className={`p-2 rounded-full cursor-pointer transition ${isSpeaking ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4] hover:bg-white/20'}`} title="Read Aloud" aria-label="Read Aloud">
+                      <Icon name={isSpeaking ? 'Square' : 'Volume2'} size={15} />
+                    </button>
+                  </div>
                 </div>
               )}
 
-              <div className="flex-1 min-h-0 w-full relative overflow-y-auto overflow-x-hidden" style={{ backgroundColor: readerThemePalette.bg, WebkitOverflowScrolling: 'touch' }} onClick={handleReaderSurfaceTap}>
-                {readerLoading && <div className="absolute inset-0 flex items-center justify-center bg-[#2a101d]/80 text-white text-sm z-10">Opening book...</div>}
-                <div ref={readerContainerRef} className="w-full h-full" />
-              </div>
+              {showEpubTocDrawer && (
+                <div className="fixed inset-0 z-[60] flex" onClick={() => setShowEpubTocDrawer(false)}>
+                  <div className="w-72 max-w-[82vw] h-full border-r border-white/10 shadow-2xl flex flex-col" style={{ backgroundColor: readerThemePalette.bar, paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))', paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }} onClick={(e) => e.stopPropagation()}>
+                    <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#f9a8d4]">Contents ({epubToc.length})</span>
+                      <button type="button" onClick={() => setShowEpubTocDrawer(false)} className="p-1.5 rounded-full bg-white/10 text-[#f9a8d4] hover:text-white cursor-pointer" aria-label="Close contents">
+                        <Icon name="X" size={14} />
+                      </button>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
+                      {epubToc.length === 0 ? (
+                        <p className="text-xs text-[#f9a8d4]/70 p-3">No chapters listed in this EPUB.</p>
+                      ) : (
+                        epubToc.map((it, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => { renditionRef.current?.display(it.href); setShowEpubTocDrawer(false); setReaderAudioActive(false); }}
+                            className="w-full text-left py-2 px-3 rounded-xl hover:bg-white/10 text-xs text-[#fce7f3] truncate cursor-pointer transition"
+                            style={{ paddingLeft: `${12 + it.depth * 12}px` }}
+                          >
+                            {it.label}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex-1 bg-black/50 backdrop-blur-[2px]" />
+                </div>
+              )}
 
-              {!readerControlsVisible && (
+              {highlightDraft && (
+                <div className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setHighlightDraft(null)}>
+                  <form onSubmit={handleConfirmHighlightJournal} onClick={(e) => e.stopPropagation()} className="theme-modal rounded-3xl border max-w-sm w-full p-5 space-y-3 shadow-2xl">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-serif text-lg font-bold text-white">Highlight &amp; Journal</h3>
+                      <button type="button" onClick={() => setHighlightDraft(null)} className="p-1.5 rounded-full bg-white/10 text-[#f9a8d4] cursor-pointer"><Icon name="X" size={15} /></button>
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={highlightDraft.quote}
+                      onChange={(e) => setHighlightDraft((d) => ({ ...d, quote: e.target.value }))}
+                      placeholder="Select text in the book first, or paste/type the quote here..."
+                      className="w-full px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white italic focus:outline-none"
+                    />
+                    <textarea
+                      rows={3}
+                      value={highlightDraft.reflection}
+                      onChange={(e) => setHighlightDraft((d) => ({ ...d, reflection: e.target.value }))}
+                      placeholder="Write your journal note or reflection..."
+                      className="w-full px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none"
+                    />
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setHighlightDraft(null)} className="flex-1 py-2.5 rounded-2xl bg-white/10 text-white text-xs font-semibold cursor-pointer">Cancel</button>
+                      <button type="submit" className="flex-1 py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer">Save to Journal</button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {audioUrl && (
+                <audio
+                  ref={audioElRef}
+                  src={audioUrl}
+                  onLoadedMetadata={(e) => {
+                    const el = e.currentTarget;
+                    setAudioDuration(el.duration || 0);
+                    const saved = audioProgressMap[readerBook.id];
+                    if (saved && saved > 0 && saved < (el.duration || Infinity)) { el.currentTime = saved; setAudioCurrentTime(saved); }
+                  }}
+                  onTimeUpdate={(e) => {
+                    const t = e.currentTarget.currentTime || 0;
+                    setAudioCurrentTime(t);
+                    const now = Date.now();
+                    if (now - lastAudioSaveRef.current > 2000) {
+                      lastAudioSaveRef.current = now;
+                      setAudioProgressMap((prev) => ({ ...prev, [readerBook.id]: t }));
+                    }
+                  }}
+                  onPause={(e) => {
+                    const t = e.currentTarget.currentTime || 0;
+                    setAudioProgressMap((prev) => ({ ...prev, [readerBook.id]: t }));
+                  }}
+                  onEnded={() => setAudioPlaying(false)}
+                />
+              )}
+
+              {readerAudioActive && audioUrl ? (
+                <div className="flex-1 flex flex-col items-center justify-center px-6 py-8 max-w-md mx-auto w-full text-center space-y-6">
+                  <div className="w-52 h-52 sm:w-60 sm:h-60 rounded-2xl overflow-hidden shadow-2xl border border-white/10 flex-shrink-0">
+                    <BookCover book={readerBook} className="w-full h-full rounded-none shadow-none" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="font-serif text-2xl font-bold text-white leading-snug">{readerBook.title}</h2>
+                    <p className="text-sm text-[#f9a8d4]">by {readerBook.author}</p>
+                  </div>
+                  <div className="w-full space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[#f9a8d4]">
+                      <span>{formatSeconds(audioCurrentTime)}</span>
+                      <span>-{formatSeconds(Math.max(0, (audioDuration || 0) - audioCurrentTime))}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={audioDuration || 1}
+                      value={audioCurrentTime}
+                      onChange={(e) => { const t = Number(e.target.value); if (audioElRef.current) audioElRef.current.currentTime = t; setAudioCurrentTime(t); }}
+                      className="w-full accent-[#ec4899] cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center justify-center gap-5">
+                    <button type="button" onClick={() => { if (!audioElRef.current) return; const n = Math.max(0, (audioElRef.current.currentTime || 0) - 15); audioElRef.current.currentTime = n; setAudioCurrentTime(n); }} className="p-2.5 rounded-full bg-white/10 text-[#f9a8d4] hover:text-white cursor-pointer" aria-label="Back 15 seconds"><Icon name="RotateCcw" size={20} /></button>
+                    <button type="button" onClick={toggleAudioPlayback} className="w-16 h-16 rounded-full pill-active text-white flex items-center justify-center shadow-2xl cursor-pointer active:scale-95 transition-transform" aria-label={audioPlaying ? 'Pause' : 'Play'}><Icon name={audioPlaying ? 'Pause' : 'Play'} size={28} /></button>
+                    <button type="button" onClick={() => { if (!audioElRef.current) return; const n = Math.min(audioDuration || Infinity, (audioElRef.current.currentTime || 0) + 15); audioElRef.current.currentTime = n; setAudioCurrentTime(n); }} className="p-2.5 rounded-full bg-white/10 text-[#f9a8d4] hover:text-white cursor-pointer" aria-label="Forward 15 seconds"><Icon name="RotateCw" size={20} /></button>
+                  </div>
+                  <div className="flex items-center justify-center gap-2">
+                    <button type="button" onClick={cycleAudioSpeed} className="px-3.5 py-1.5 rounded-full border border-[#f9a8d4]/40 bg-white/10 text-xs font-bold text-white cursor-pointer">{audioSpeed}x</button>
+                    <button type="button" onClick={() => setReaderAudioActive(false)} className="px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer">
+                      <Icon name="BookOpen" size={14} /><span>Read EPUB</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex-1 min-h-0 w-full relative overflow-y-auto overflow-x-hidden" style={{ backgroundColor: readerThemePalette.bg, WebkitOverflowScrolling: 'touch' }} onClick={handleReaderSurfaceTap}>
+                  {readerLoading && <div className="absolute inset-0 flex items-center justify-center bg-[#2a101d]/80 text-white text-sm z-10">Opening book...</div>}
+                  <div ref={readerContainerRef} className="w-full h-full" />
+                </div>
+              )}
+
+              {!readerControlsVisible && !readerAudioActive && (
                 <div
                   className="fixed right-4 z-20 px-2.5 py-1 rounded-full text-[10px] font-semibold backdrop-blur-md pointer-events-none opacity-75"
                   style={{
@@ -2550,7 +2726,7 @@
                 </div>
               )}
 
-              {readerControlsVisible && (
+              {readerControlsVisible && !readerAudioActive && (
                 <div className="px-4 py-2 border-t border-white/10 space-y-1.5 flex-shrink-0" style={{ backgroundColor: readerThemePalette.bar, paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}>
                   <div className="flex items-center justify-between text-[10px] opacity-80" style={{ color: readerThemePalette.text }}>
                     <span>Page {epubProgress.page}{epubProgress.totalPages > 0 ? ` of ${epubProgress.totalPages}` : ''}</span>
@@ -2561,21 +2737,21 @@
                     <div className="h-full pill-active transition-all duration-300" style={{ width: `${epubProgress.percent}%` }} />
                   </div>
                   <div className="flex items-center justify-between pt-0.5 gap-2">
-                    <button type="button" onClick={() => renditionRef.current?.prev()} className="px-3.5 py-1.5 rounded-full bg-white/10 text-xs text-white font-semibold cursor-pointer">← Prev</button>
+                    <button type="button" onClick={() => renditionRef.current?.prev()} className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs text-white font-semibold cursor-pointer whitespace-nowrap">← Prev</button>
                     <div className="flex items-center gap-1.5">
                       <select
                         value={readerFontFamily}
                         onChange={(e) => handleChangeReaderFontFamily(e.target.value)}
-                        className="px-2 py-1 rounded-full bg-white/10 text-[10px] font-bold text-white cursor-pointer focus:outline-none"
+                        className="px-2.5 py-1.5 rounded-full bg-white/10 text-[11px] font-bold text-white cursor-pointer focus:outline-none"
                       >
                         <option value="serif" className="text-black">Serif</option>
                         <option value="sans" className="text-black">Sans</option>
                         <option value="dyslexia" className="text-black">Dyslexia</option>
                       </select>
-                      <button type="button" onClick={() => { const next = Math.max(80, readerFontSize - 10); setReaderFontSize(next); renditionRef.current?.themes.fontSize(`${next}%`); }} className="px-2 py-1 rounded-full bg-white/10 text-xs text-white cursor-pointer">A-</button>
-                      <button type="button" onClick={() => { const next = Math.min(160, readerFontSize + 10); setReaderFontSize(next); renditionRef.current?.themes.fontSize(`${next}%`); }} className="px-2 py-1 rounded-full bg-white/10 text-xs text-white cursor-pointer">A+</button>
+                      <button type="button" onClick={() => { const next = Math.max(80, readerFontSize - 10); setReaderFontSize(next); renditionRef.current?.themes.fontSize(`${next}%`); }} className="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-white font-semibold cursor-pointer">A-</button>
+                      <button type="button" onClick={() => { const next = Math.min(160, readerFontSize + 10); setReaderFontSize(next); renditionRef.current?.themes.fontSize(`${next}%`); }} className="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs text-white font-semibold cursor-pointer">A+</button>
                     </div>
-                    <button type="button" onClick={() => renditionRef.current?.next()} className="px-3.5 py-1.5 rounded-full bg-white/10 text-xs text-white font-semibold cursor-pointer">Next →</button>
+                    <button type="button" onClick={() => renditionRef.current?.next()} className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs text-white font-semibold cursor-pointer whitespace-nowrap">Next →</button>
                   </div>
                 </div>
               )}
