@@ -129,6 +129,7 @@ function App() {
       const [coverSearchResults, setCoverSearchResults] = useState([]);
       const [isSearchingCovers, setIsSearchingCovers] = useState(false);
       const [showCoverPicker, setShowCoverPicker] = useState(false);
+      const [isFixingCovers, setIsFixingCovers] = useState(false);
 
       const fileInputRef = useRef(null);
       const jsonImportInputRef = useRef(null);
@@ -470,6 +471,34 @@ function App() {
         showToast(`Switched cover (${((idx + 1) % alts.length) + 1}/${alts.length})`);
       };
 
+      const handleFixMissingCovers = async () => {
+        const targets = books.filter((b) => !b.coverUrl || String(b.coverUrl).startsWith('blob:'));
+        if (targets.length === 0) {
+          showToast('All books already have covers!');
+          return;
+        }
+        setIsFixingCovers(true);
+        showToast(`Fixing ${targets.length} cover(s)...`);
+        let fixed = 0;
+        for (const b of targets) {
+          try {
+            const q = `${b.title || ''} ${b.author && b.author !== 'Unknown Author' && b.author !== 'PDF Book' ? b.author : ''}`.trim();
+            if (!q) continue;
+            const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=1`);
+            const data = await res.json();
+            const coverId = data.docs?.[0]?.cover_i;
+            if (coverId) {
+              const url = `https://covers.openlibrary.org/b/id/${coverId}-L.jpg`;
+              setBooks((prev) => prev.map((item) => (item.id === b.id ? { ...item, coverUrl: url } : item)));
+              fixed += 1;
+            }
+          } catch {}
+        }
+        setIsFixingCovers(false);
+        if (fixed > 0) logActivity(`Fixed ${fixed} missing book cover(s)`);
+        showToast(fixed > 0 ? `Updated ${fixed} cover(s)!` : 'No matching covers found');
+      };
+
       const handleToggleBookTag = (bookId, tag) => {
         setBooks((prev) =>
           prev.map((b) => {
@@ -597,8 +626,21 @@ function App() {
             const arrayBuf = await file.arrayBuffer();
             if (targetId) {
               await saveMediaBlob('pdfs', targetId, arrayBuf);
-              setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasPdf: true } : b)));
-              if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasPdf: true } : s));
+              let coverPatch = {};
+              if (window.pdfjsLib) {
+                try {
+                  const doc = await window.pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
+                  const page1 = await doc.getPage(1);
+                  const vp = page1.getViewport({ scale: 0.6 });
+                  const c = document.createElement('canvas');
+                  c.width = vp.width;
+                  c.height = vp.height;
+                  await page1.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+                  coverPatch = { coverUrl: c.toDataURL('image/jpeg', 0.8) };
+                } catch {}
+              }
+              setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasPdf: true, ...coverPatch } : b)));
+              if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasPdf: true, ...coverPatch } : s));
               logActivity(`Attached PDF "${file.name}"`);
               showToast('PDF attached!');
               return;
@@ -606,10 +648,18 @@ function App() {
             const id = `book-${Date.now()}`;
             await saveMediaBlob('pdfs', id, arrayBuf);
             let totalPages = 1;
+            let coverUrl = '';
             if (window.pdfjsLib) {
               try {
                 const doc = await window.pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
                 totalPages = doc.numPages || 1;
+                const page1 = await doc.getPage(1);
+                const vp = page1.getViewport({ scale: 0.6 });
+                const c = document.createElement('canvas');
+                c.width = vp.width;
+                c.height = vp.height;
+                await page1.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+                coverUrl = c.toDataURL('image/jpeg', 0.8);
               } catch {}
             }
             const title = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
@@ -618,7 +668,7 @@ function App() {
               title: title || 'Untitled PDF',
               author: 'PDF Book',
               isbn: '',
-              coverUrl: '',
+              coverUrl,
               genre: 'PDF',
               status: 'reading',
               totalPages,
@@ -660,7 +710,16 @@ function App() {
           let coverUrl = '';
           try {
             const cUrl = await epub.coverUrl();
-            if (cUrl) coverUrl = cUrl;
+            if (cUrl) {
+              const resp = await fetch(cUrl);
+              const blob = await resp.blob();
+              coverUrl = await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+                reader.onerror = () => resolve('');
+                reader.readAsDataURL(blob);
+              });
+            }
           } catch {}
           const id = `book-${Date.now()}`;
           await saveMediaBlob('epubs', id, arrayBuf);
@@ -1459,7 +1518,7 @@ function App() {
               <header className="flex items-start justify-between">
                 <div>
                   <h1 className="font-serif text-3xl font-bold text-white">Prompts</h1>
-                  <p className="text-sm text-[#f9a8d4] mt-0.5">Diverse picks &amp; moods</p>
+                  <p className="text-sm text-[#f9a8d4] mt-0.5">Diverse picks & moods</p>
                 </div>
                 <ReaderAvatarMascot />
               </header>
@@ -1557,7 +1616,7 @@ function App() {
               <header className="flex items-start justify-between">
                 <div>
                   <h1 className="font-serif text-3xl font-bold text-white">Journal</h1>
-                  <p className="text-sm text-[#f9a8d4] mt-0.5">Goals, calendar &amp; reflections</p>
+                  <p className="text-sm text-[#f9a8d4] mt-0.5">Goals, calendar & reflections</p>
                 </div>
                 <ReaderAvatarMascot />
               </header>
@@ -1709,10 +1768,23 @@ function App() {
               <header className="flex items-start justify-between">
                 <div>
                   <h1 className="font-serif text-3xl font-bold text-white">More</h1>
-                  <p className="text-sm text-[#f9a8d4] mt-0.5">Themes, backup &amp; activity</p>
+                  <p className="text-sm text-[#f9a8d4] mt-0.5">Themes, backup & activity</p>
                 </div>
                 <ReaderAvatarMascot />
               </header>
+
+              <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
+                <h2 className="font-serif text-lg font-bold text-white">Shelf Maintenance</h2>
+                <p className="text-xs text-[#f9a8d4]/80">Fetch permanent Open Library covers for books with missing or expired blob covers.</p>
+                <button
+                  type="button"
+                  onClick={handleFixMissingCovers}
+                  disabled={isFixingCovers}
+                  className="w-full py-2.5 rounded-2xl pill-active text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {isFixingCovers ? 'Fixing Covers...' : 'Fix Missing Covers'}
+                </button>
+              </div>
 
               <div className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
                 <h2 className="font-serif text-lg font-bold text-white">Theme</h2>
@@ -1986,7 +2058,7 @@ function App() {
                 <div className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setHighlightDraft(null)}>
                   <form onSubmit={handleConfirmHighlightJournal} onClick={(e) => e.stopPropagation()} className="theme-modal rounded-3xl border max-w-sm w-full p-5 space-y-3 shadow-2xl">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-serif text-lg font-bold text-white">Highlight &amp; Journal</h3>
+                      <h3 className="font-serif text-lg font-bold text-white">Highlight & Journal</h3>
                       <button type="button" onClick={() => setHighlightDraft(null)} className="p-1.5 rounded-full bg-white/10 text-[#f9a8d4] cursor-pointer"><Icon name="X" size={15} /></button>
                     </div>
                     <textarea
@@ -2235,7 +2307,7 @@ function App() {
             );
           })()}
 
-            <PdfReader
+          <PdfReader
             pdfReaderBook={pdfReaderBook}
             pdfPageNum={pdfPageNum}
             pdfTotalPages={pdfTotalPages}
@@ -2251,7 +2323,6 @@ function App() {
               openStandaloneAudiobook(bk);
             }}
           />
-
 
           {isJournalFullscreen && (
             <div
