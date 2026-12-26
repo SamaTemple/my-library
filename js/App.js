@@ -620,48 +620,50 @@ function App() {
         const targetId = epubAttachBookIdRef.current;
         epubAttachBookIdRef.current = null;
         const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-        if (isPdf) {
-          showToast('Reading PDF...');
+
+        const renderPdfCover = async (arrayBuf) => {
+          if (!window.pdfjsLib) return { totalPages: 1, coverUrl: '' };
           try {
-            const arrayBuf = await file.arrayBuffer();
+            const doc = await window.pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
+            const totalPages = doc.numPages || 1;
+            let coverUrl = '';
+            try {
+              const page1 = await doc.getPage(1);
+              const vp = page1.getViewport({ scale: 0.6 });
+              const c = document.createElement('canvas');
+              c.width = Math.max(1, Math.floor(vp.width));
+              c.height = Math.max(1, Math.floor(vp.height));
+              await page1.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+              coverUrl = c.toDataURL('image/jpeg', 0.8);
+            } catch (coverErr) {
+              console.warn('PDF cover render skipped:', coverErr);
+            }
+            return { totalPages, coverUrl };
+          } catch (docErr) {
+            console.warn('PDF metadata parse skipped:', docErr);
+            return { totalPages: 1, coverUrl: '' };
+          }
+        };
+
+        try {
+          const arrayBuf = await file.arrayBuffer();
+
+          if (isPdf) {
+            showToast('Reading PDF...');
             if (targetId) {
               await saveMediaBlob('pdfs', targetId, arrayBuf);
-              let coverPatch = {};
-              if (window.pdfjsLib) {
-                try {
-                  const doc = await window.pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
-                  const page1 = await doc.getPage(1);
-                  const vp = page1.getViewport({ scale: 0.6 });
-                  const c = document.createElement('canvas');
-                  c.width = vp.width;
-                  c.height = vp.height;
-                  await page1.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-                  coverPatch = { coverUrl: c.toDataURL('image/jpeg', 0.8) };
-                } catch {}
-              }
+              const { coverUrl } = await renderPdfCover(arrayBuf);
+              const coverPatch = coverUrl ? { coverUrl } : {};
               setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasPdf: true, ...coverPatch } : b)));
               if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasPdf: true, ...coverPatch } : s));
               logActivity(`Attached PDF "${file.name}"`);
               showToast('PDF attached!');
               return;
             }
+
             const id = `book-${Date.now()}`;
             await saveMediaBlob('pdfs', id, arrayBuf);
-            let totalPages = 1;
-            let coverUrl = '';
-            if (window.pdfjsLib) {
-              try {
-                const doc = await window.pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
-                totalPages = doc.numPages || 1;
-                const page1 = await doc.getPage(1);
-                const vp = page1.getViewport({ scale: 0.6 });
-                const c = document.createElement('canvas');
-                c.width = vp.width;
-                c.height = vp.height;
-                await page1.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-                coverUrl = c.toDataURL('image/jpeg', 0.8);
-              } catch {}
-            }
+            const { totalPages, coverUrl } = await renderPdfCover(arrayBuf);
             const title = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
             const newBook = {
               id,
@@ -684,17 +686,10 @@ function App() {
             setBooks((prev) => [newBook, ...prev]);
             logActivity(`Imported PDF "${newBook.title}"`);
             showToast('PDF imported!');
-          } catch (err) {
-            console.error('Failed to import PDF:', err);
-            showToast(`PDF failed: ${err?.name || 'Error'}`);
-          } finally {
-            inputEl.value = '';
+            return;
           }
-          return;
-        }
-        showToast('Reading EPUB...');
-        try {
-          const arrayBuf = await file.arrayBuffer();
+
+          showToast('Reading EPUB...');
           if (targetId) {
             await saveMediaBlob('epubs', targetId, arrayBuf);
             setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasEpub: true } : b)));
@@ -703,8 +698,14 @@ function App() {
             showToast('EPUB attached!');
             return;
           }
+
           const epub = window.ePub(arrayBuf);
-          const meta = await epub.loaded.metadata;
+          let meta = {};
+          try {
+            meta = (await epub.loaded.metadata) || {};
+          } catch (metaErr) {
+            console.warn('EPUB metadata fallback:', metaErr);
+          }
           const title = meta?.title || file.name.replace(/\.epub$/i, '');
           const author = meta?.creator || 'Unknown Author';
           let coverUrl = '';
@@ -721,6 +722,7 @@ function App() {
               });
             }
           } catch {}
+
           const id = `book-${Date.now()}`;
           await saveMediaBlob('epubs', id, arrayBuf);
           const newBook = {
@@ -743,8 +745,8 @@ function App() {
           logActivity(`Imported EPUB "${title}"`);
           showToast('EPUB imported!');
         } catch (err) {
-          console.error('Failed to import EPUB:', err);
-          showToast(`EPUB failed: ${err?.name || 'Error'}`);
+          console.error('Failed to import book:', err);
+          showToast(`${isPdf ? 'PDF' : 'EPUB'} failed: ${err?.name || 'Error'} — ${err?.message || 'check console'}`);
         } finally {
           inputEl.value = '';
         }
@@ -1031,7 +1033,25 @@ function App() {
 
             rendition.hooks.content.register((contents) => {
               const doc = contents.document;
-              if (!doc) return;
+              const win = contents.window;
+              if (!doc || !win) return;
+
+              const openHighlightFromSelection = () => {
+                const selectedText = win.getSelection?.()?.toString?.()?.trim() || '';
+                if (!selectedText) return false;
+                setHighlightDraft({
+                  bookId: book.id,
+                  bookTitle: book.title,
+                  quote: selectedText,
+                  reflection: '',
+                  date: new Date().toISOString().split('T')[0],
+                });
+                return true;
+              };
+
+              let longPressTimer = null;
+              let selectionHandled = false;
+
               doc.addEventListener('touchstart', (ev) => {
                 const t = ev.touches?.[0];
                 if (!t) return;
@@ -1039,17 +1059,47 @@ function App() {
                 touchStartY = t.clientY;
                 touchStartTime = Date.now();
                 touchMoved = false;
+                selectionHandled = false;
+
+                if (longPressTimer) clearTimeout(longPressTimer);
+                longPressTimer = setTimeout(() => {
+                  if (!touchMoved && openHighlightFromSelection()) {
+                    selectionHandled = true;
+                  }
+                }, 550);
               }, { passive: true });
+
               doc.addEventListener('touchmove', (ev) => {
                 const t = ev.touches?.[0];
                 if (!t) return;
-                if (Math.abs(t.clientX - touchStartX) > 12 || Math.abs(t.clientY - touchStartY) > 12) touchMoved = true;
+                if (Math.abs(t.clientX - touchStartX) > 12 || Math.abs(t.clientY - touchStartY) > 12) {
+                  touchMoved = true;
+                  if (longPressTimer) clearTimeout(longPressTimer);
+                }
               }, { passive: true });
+
               doc.addEventListener('touchend', (ev) => {
+                if (longPressTimer) clearTimeout(longPressTimer);
                 const elapsed = Date.now() - touchStartTime;
-                if (!touchMoved && elapsed < 350 && ev.target?.tagName?.toLowerCase() !== 'a') safeToggleControls();
+                setTimeout(() => {
+                  if (!selectionHandled && openHighlightFromSelection()) {
+                    selectionHandled = true;
+                    return;
+                  }
+                  if (!touchMoved && !selectionHandled && elapsed < 350 && ev.target?.tagName?.toLowerCase() !== 'a') {
+                    safeToggleControls();
+                  }
+                }, 80);
               }, { passive: true });
+
+              doc.addEventListener('mouseup', () => {
+                setTimeout(() => {
+                  openHighlightFromSelection();
+                }, 40);
+              });
+
               doc.addEventListener('click', (ev) => {
+                if (win.getSelection?.()?.toString?.()?.trim()) return;
                 if (ev.target?.tagName?.toLowerCase() !== 'a') safeToggleControls();
               });
             });
@@ -1241,35 +1291,6 @@ function App() {
         epubBookRef.current = null;
       };
 
-      const handleChangeReaderFontFamily = (nextFam) => {
-        setReaderFontFamily(nextFam);
-        const famCss =
-          nextFam === 'dyslexia'
-            ? "'OpenDyslexic', 'Comic Sans MS', sans-serif"
-            : nextFam === 'sans'
-            ? "'Quicksand', system-ui, sans-serif"
-            : 'Georgia, serif';
-        if (renditionRef.current) {
-          renditionRef.current.themes.font(famCss);
-        }
-      };
-
-      const handleSaveEpubQuoteToJournal = () => {
-        if (!readerBook) return;
-        let selectedText = '';
-        try {
-          const iframeWin = renditionRef.current?.getContents()?.[0]?.window;
-          selectedText = iframeWin?.getSelection?.()?.toString?.()?.trim() || '';
-        } catch {}
-        setHighlightDraft({
-          bookId: readerBook.id,
-          bookTitle: readerBook.title,
-          quote: selectedText || '',
-          reflection: selectedText ? '' : `Bookmark at page ${epubProgress.page}${epubProgress.totalPages > 0 ? ` of ${epubProgress.totalPages}` : ''} (${epubProgress.percent}%).`,
-          date: new Date().toISOString().split('T')[0],
-        });
-      };
-
       const handleConfirmHighlightJournal = (e) => {
         e.preventDefault();
         if (!highlightDraft) return;
@@ -1326,97 +1347,12 @@ function App() {
         if (audioElRef.current) audioElRef.current.playbackRate = next;
       };
 
-      const addChapterMarker = (targetBookId) => {
-        const bookId = targetBookId || readerBook?.id || standaloneAudioBook?.id;
-        if (!bookId) return;
-        const label = newChapterName.trim() || `Ch. ${(audioChaptersMap[bookId]?.length || 0) + 1}`;
-        const marker = { id: `ch-${Date.now()}`, label, time: audioCurrentTime };
-        setAudioChaptersMap((prev) => ({
-          ...prev,
-          [bookId]: [...(prev[bookId] || []), marker].sort((a, b) => a.time - b.time),
-        }));
-        setNewChapterName('');
-        showToast(`Marked "${label}"`);
-      };
-
-      const generateChapterTOC = (targetBookId) => {
-        const bookId = targetBookId || readerBook?.id || standaloneAudioBook?.id;
-        if (!bookId || !audioDuration) {
-          showToast('Play the audiobook first to load duration');
-          return;
-        }
-        const count = Math.max(2, Math.min(200, Number(chapterCountInput) || 50));
-        const step = audioDuration / count;
-        const toc = Array.from({ length: count }, (_, idx) => ({
-          id: `ch-gen-${Date.now()}-${idx}`,
-          label: `Chapter ${idx + 1}`,
-          time: Math.floor(idx * step),
-        }));
-        setAudioChaptersMap((prev) => ({ ...prev, [bookId]: toc }));
-        showToast(`Generated ${count} chapters`);
-      };
-
       const stopVoiceChapterScan = () => {
         if (speechRecRef.current) {
           try { speechRecRef.current.onend = null; speechRecRef.current.stop(); } catch {}
           speechRecRef.current = null;
         }
         setIsVoiceScanning(false);
-      };
-
-      const toggleVoiceChapterScan = (targetBookId) => {
-        const bookId = targetBookId || readerBook?.id || standaloneAudioBook?.id;
-        if (!bookId) return;
-        if (isVoiceScanning) {
-          stopVoiceChapterScan();
-          showToast('Voice chapter scan stopped');
-          return;
-        }
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-          showToast('Voice recognition not supported in this browser');
-          return;
-        }
-        try {
-          const rec = new SpeechRecognition();
-          rec.continuous = true;
-          rec.interimResults = false;
-          rec.lang = 'en-US';
-          rec.onresult = (event) => {
-            for (let i = event.resultIndex; i < event.results.length; i++) {
-              const transcript = (event.results[i][0]?.transcript || '').trim();
-              const match = transcript.match(/\bchapter\s+([a-z0-9\-]+(?:\s+[a-z0-9\-]+){0,3})/i);
-              if (match) {
-                const nowTime = audioElRef.current?.currentTime || 0;
-                if (nowTime - lastVoiceChapterTimeRef.current < 15) continue;
-                lastVoiceChapterTimeRef.current = nowTime;
-                const rawLabel = `Chapter ${match[1].replace(/[.,!?]+$/, '')}`;
-                const marker = { id: `ch-voice-${Date.now()}`, label: rawLabel, time: Math.max(0, Math.floor(nowTime - 1)) };
-                setAudioChaptersMap((prev) => ({
-                  ...prev,
-                  [bookId]: [...(prev[bookId] || []), marker].sort((a, b) => a.time - b.time),
-                }));
-                showToast(`Detected "${rawLabel}"`);
-              }
-            }
-          };
-          rec.onerror = () => {
-            stopVoiceChapterScan();
-            showToast('Voice scan stopped (mic permission needed)');
-          };
-          rec.onend = () => {
-            if (speechRecRef.current) {
-              try { rec.start(); } catch {}
-            }
-          };
-          speechRecRef.current = rec;
-          rec.start();
-          setIsVoiceScanning(true);
-          showToast('Listening for "Chapter ..." as it plays');
-        } catch {
-          stopVoiceChapterScan();
-          showToast('Could not start voice scan');
-        }
       };
 
       const handleReaderSurfaceTap = () => {
@@ -1665,9 +1601,20 @@ function App() {
               <form onSubmit={handleAddJournalEntry} className="theme-card rounded-3xl border p-5 space-y-3 shadow-xl">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="font-serif text-lg font-bold text-white">New Entry</h2>
-                  <div className="inline-flex rounded-full bg-[#2a101d] p-1 border border-[#f9a8d4]/20">
-                    <button type="button" onClick={() => setJournalMode('personal')} className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${journalMode === 'personal' ? 'pill-active text-white' : 'text-[#f9a8d4]'}`}>Journal</button>
-                    <button type="button" onClick={() => setJournalMode('book')} className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${journalMode === 'book' ? 'pill-active text-white' : 'text-[#f9a8d4]'}`}>Book Note</button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsJournalFullscreen(true)}
+                      className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[#f9a8d4] hover:text-white cursor-pointer"
+                      title="Expand editor"
+                      aria-label="Expand journal editor"
+                    >
+                      <Icon name="Maximize2" size={14} />
+                    </button>
+                    <div className="inline-flex rounded-full bg-[#2a101d] p-1 border border-[#f9a8d4]/20">
+                      <button type="button" onClick={() => setJournalMode('personal')} className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${journalMode === 'personal' ? 'pill-active text-white' : 'text-[#f9a8d4]'}`}>Journal</button>
+                      <button type="button" onClick={() => setJournalMode('book')} className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${journalMode === 'book' ? 'pill-active text-white' : 'text-[#f9a8d4]'}`}>Book Note</button>
+                    </div>
                   </div>
                 </div>
 
@@ -1682,7 +1629,15 @@ function App() {
                         <button key={m} type="button" onClick={() => setJournalForm((f) => ({ ...f, mood: f.mood === m ? '' : m }))} className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer transition ${journalForm.mood === m ? 'pill-active border-transparent text-white' : 'bg-white/5 border-[#f9a8d4]/20 text-[#f9a8d4]'}`}>{m}</button>
                       ))}
                     </div>
-                    <textarea rows={5} required value={journalForm.reflection} onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))} placeholder="Dear journal, what's on your mind today?" className="w-full px-3.5 py-2.5 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white leading-relaxed focus:outline-none" />
+                    <textarea
+                      rows={5}
+                      required
+                      value={journalForm.reflection}
+                      onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))}
+                      onFocus={() => setIsJournalFullscreen(true)}
+                      placeholder="Dear journal, what's on your mind today?"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white leading-relaxed focus:outline-none cursor-text"
+                    />
                   </>
                 ) : (
                   <>
@@ -1694,7 +1649,15 @@ function App() {
                       <input type="date" value={journalForm.date} onChange={(e) => setJournalForm((f) => ({ ...f, date: e.target.value }))} className="px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
                     </div>
                     <input type="text" value={journalForm.quote} onChange={(e) => setJournalForm((f) => ({ ...f, quote: e.target.value }))} placeholder="Highlighted quote (optional)..." className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white italic focus:outline-none" />
-                    <textarea rows={3} required value={journalForm.reflection} onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))} placeholder="Write your thoughts on this book..." className="w-full px-3.5 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none" />
+                    <textarea
+                      rows={3}
+                      required
+                      value={journalForm.reflection}
+                      onChange={(e) => setJournalForm((f) => ({ ...f, reflection: e.target.value }))}
+                      onFocus={() => setIsJournalFullscreen(true)}
+                      placeholder="Write your thoughts on this book..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white focus:outline-none cursor-text"
+                    />
                   </>
                 )}
 
@@ -2004,9 +1967,6 @@ function App() {
                     <button type="button" onClick={() => setShowEpubTocDrawer((v) => !v)} className={`p-2 rounded-full cursor-pointer transition ${showEpubTocDrawer ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4] hover:bg-white/20'}`} title="Table of Contents" aria-label="Table of Contents">
                       <Icon name="List" size={15} />
                     </button>
-                    <button type="button" onClick={handleSaveEpubQuoteToJournal} className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-[#f9a8d4] cursor-pointer transition" title="Highlight & add journal entry" aria-label="Highlight and journal">
-                      <Icon name="Highlighter" size={15} />
-                    </button>
                     {audioUrl ? (
                       <button type="button" onClick={() => setReaderAudioActive((v) => !v)} className={`p-2 rounded-full cursor-pointer transition ${readerAudioActive ? 'pill-active text-white' : 'bg-white/10 text-[#f9a8d4] hover:bg-white/20'}`} title={readerAudioActive ? 'Hide Inline Player' : 'Show Inline Player'} aria-label="Toggle inline audiobook player">
                         <Icon name={readerAudioActive ? 'BookOpen' : 'Headphones'} size={15} />
@@ -2065,7 +2025,7 @@ function App() {
                       rows={3}
                       value={highlightDraft.quote}
                       onChange={(e) => setHighlightDraft((d) => ({ ...d, quote: e.target.value }))}
-                      placeholder="Select text in the book first, or paste/type the quote here..."
+                      placeholder="Long-press text in the book to highlight, or paste/type a quote here..."
                       className="w-full px-3 py-2 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white italic focus:outline-none"
                     />
                     <textarea
