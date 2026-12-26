@@ -22,6 +22,7 @@ const {
 } = window;
 
 const Icon = window.Icon;
+const PdfReader = window.PdfReader;
 const ReaderAvatarMascot = window.ReaderAvatarMascot;
 const BookCover = window.BookCover;
 
