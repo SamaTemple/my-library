@@ -113,8 +113,8 @@ window.PdfReader = function PdfReader({
           </div>
         )}
         <canvas
-          ref={pdfCanvasRef}
-          className="max-w-full h-auto rounded-lg shadow-2xl bg-white"
+        ref={pdfCanvasRef}
+        className="w-full h-auto bg-white block rounded-none"
         />
       </div>
 
