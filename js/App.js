@@ -699,15 +699,16 @@ function App() {
             return;
           }
 
-          const epub = window.ePub(arrayBuf);
+          if (!window.ePub) throw new Error('EPUB reader library failed to load');
+          const epub = window.ePub(arrayBuf.slice(0));
           let meta = {};
           try {
             meta = (await epub.loaded.metadata) || {};
           } catch (metaErr) {
             console.warn('EPUB metadata fallback:', metaErr);
           }
-          const title = meta?.title || file.name.replace(/\.epub$/i, '');
-          const author = meta?.creator || 'Unknown Author';
+          const title = (meta?.title || file.name.replace(/\.epub$/i, '')).trim() || 'Untitled EPUB';
+          const author = (meta?.creator || 'Unknown Author').trim();
           let coverUrl = '';
           try {
             const cUrl = await epub.coverUrl();
@@ -966,7 +967,7 @@ function App() {
             return;
           }
           if (readerContainerRef.current) {
-            const buf = stored instanceof ArrayBuffer ? stored : await stored.arrayBuffer();
+            const buf = stored instanceof ArrayBuffer ? stored.slice(0) : await stored.arrayBuffer();
             const eBook = window.ePub(buf);
             epubBookRef.current = eBook;
             readerContainerRef.current.innerHTML = '';
@@ -1167,7 +1168,7 @@ function App() {
             setPdfReaderBook(null);
             return;
           }
-          const buf = stored instanceof ArrayBuffer ? stored : await stored.arrayBuffer();
+          const buf = stored instanceof ArrayBuffer ? stored.slice(0) : await stored.arrayBuffer();
           const doc = await window.pdfjsLib.getDocument({ data: buf }).promise;
           const savedPage = Math.max(1, Math.min(doc.numPages, Number(pdfPositionsMap[book.id] || book.currentPage || 1)));
           setPdfDocObj(doc);
@@ -1364,7 +1365,7 @@ function App() {
 
       return (
         <div className="min-h-screen pb-28 max-w-lg mx-auto relative">
-          <input ref={fileInputRef} type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" onChange={handleImportEpub} className="hidden" />
+          <input ref={fileInputRef} type="file" accept=".epub,.pdf,application/epub+zip,application/pdf,*/*" onChange={handleImportEpub} className="hidden" />
           <input ref={jsonImportInputRef} type="file" accept="application/json" onChange={handleImportJson} className="hidden" />
           <input ref={audioFileInputRef} type="file" accept="audio/*,.mp3,.m4a,.m4b,.mpeg,.mpg,.wav,.ogg" onChange={handleAttachAudiobook} className="hidden" />
           <input ref={standaloneAudioImportRef} type="file" accept="audio/*,.mp3,.m4a,.m4b,.mpeg,.mpg,.wav,.ogg" onChange={handleImportStandaloneAudiobook} className="hidden" />
