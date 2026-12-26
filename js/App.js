@@ -2235,6 +2235,24 @@ function App() {
             );
           })()}
 
+            <PdfReader
+            pdfReaderBook={pdfReaderBook}
+            pdfPageNum={pdfPageNum}
+            pdfTotalPages={pdfTotalPages}
+            pdfZoom={pdfZoom}
+            pdfLoading={pdfLoading}
+            pdfCanvasRef={pdfCanvasRef}
+            readerThemePalette={readerThemePalette}
+            setPdfPageNum={setPdfPageNum}
+            setPdfZoom={setPdfZoom}
+            closePdfReader={closePdfReader}
+            onOpenAudiobook={(bk) => {
+              closePdfReader();
+              openStandaloneAudiobook(bk);
+            }}
+          />
+
+
           {isJournalFullscreen && (
             <div
               className="fixed inset-0 z-[80] flex flex-col w-full h-[100dvh] overflow-hidden"
