@@ -700,51 +700,20 @@ function App() {
           }
 
           const id = `book-${Date.now()}`;
-          await saveMediaBlob('epubs', id, arrayBuf);
+          await saveMediaBlob('epubs', id, file);
 
-          let title =
+          const title =
             file.name
               .replace(/\.epub$/i, '')
               .replace(/[_-]+/g, ' ')
               .trim() || 'Untitled EPUB';
-          let author = 'Unknown Author';
-          let coverUrl = '';
-
-          // iPhone-safe EPUB metadata & cover extraction using cloned ArrayBuffer
-          if (window.ePub) {
-            let tempBook = null;
-            try {
-              tempBook = window.ePub(arrayBuf.slice(0));
-              await tempBook.ready;
-              const meta = await tempBook.loaded.metadata;
-              if (meta?.title?.trim()) title = meta.title.trim();
-              if (meta?.creator?.trim()) author = meta.creator.trim();
-              const rawCoverUrl = await tempBook.coverUrl();
-              if (rawCoverUrl) {
-                const resp = await fetch(rawCoverUrl);
-                const blob = await resp.blob();
-                coverUrl = await new Promise((resolve) => {
-                  const reader = new FileReader();
-                  reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-                  reader.onerror = () => resolve('');
-                  reader.readAsDataURL(blob);
-                });
-              }
-            } catch (metaErr) {
-              console.warn('EPUB metadata/cover extraction skipped:', metaErr);
-            } finally {
-              if (tempBook && typeof tempBook.destroy === 'function') {
-                try { tempBook.destroy(); } catch {}
-              }
-            }
-          }
 
           const newBook = {
             id,
             title,
-            author,
+            author: 'Unknown Author',
             isbn: '',
-            coverUrl,
+            coverUrl: '',
             genre: 'EPUB',
             status: 'reading',
             totalPages: 300,
