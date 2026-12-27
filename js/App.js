@@ -270,7 +270,12 @@ function App() {
           }
           const remote = await window.__cloudSync.loadState();
           if (!cancelled && remote) {
-            if (Array.isArray(remote.books) && remote.books.length > 0) setBooks(remote.books);
+            if (Array.isArray(remote.books) && remote.books.length > 0) {
+              const migrated = typeof window.migrateBase64CoversToIDB === 'function'
+                ? await window.migrateBase64CoversToIDB(remote.books)
+                : remote.books;
+              setBooks(migrated);
+            }
             if (Array.isArray(remote.availableTags)) setAvailableTags(remote.availableTags);
             if (Array.isArray(remote.journalEntries)) setJournalEntries(remote.journalEntries);
             if (Array.isArray(remote.promptHistory)) setPromptHistory(remote.promptHistory);
@@ -550,6 +555,7 @@ const handleFixMissingCovers = async () => {
           if (book.hasEpub) await deleteMediaBlob('epubs', book.id);
           if (book.hasPdf) await deleteMediaBlob('pdfs', book.id);
           if (book.hasAudio) await deleteMediaBlob('audiobooks', book.id);
+          await deleteMediaBlob('covers', book.id);
         } catch {}
         try { localStorage.removeItem(`epub_cfi_${book.id}`); } catch {}
         setAudioProgressMap((prev) => { const next = { ...prev }; delete next[book.id]; return next; });
@@ -651,11 +657,11 @@ const handleFixMissingCovers = async () => {
         const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 
         const renderPdfCover = async (arrayBuf) => {
-          if (!window.pdfjsLib) return { totalPages: 1, coverUrl: '' };
+          if (!window.pdfjsLib) return { totalPages: 1, coverUrl: '', coverBlob: null };
           try {
             const doc = await window.pdfjsLib.getDocument({ data: arrayBuf.slice(0) }).promise;
             const totalPages = doc.numPages || 1;
-            let coverUrl = '';
+            let coverBlob = null;
             try {
               const page1 = await doc.getPage(1);
               const vp = page1.getViewport({ scale: 0.6 });
@@ -663,14 +669,14 @@ const handleFixMissingCovers = async () => {
               c.width = Math.max(1, Math.floor(vp.width));
               c.height = Math.max(1, Math.floor(vp.height));
               await page1.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-              coverUrl = c.toDataURL('image/jpeg', 0.8);
+              coverBlob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.8));
             } catch (coverErr) {
               console.warn('PDF cover render skipped:', coverErr);
             }
-            return { totalPages, coverUrl };
+            return { totalPages, coverUrl: '', coverBlob };
           } catch (docErr) {
             console.warn('PDF metadata parse skipped:', docErr);
-            return { totalPages: 1, coverUrl: '' };
+            return { totalPages: 1, coverUrl: '', coverBlob: null };
           }
         };
 
@@ -683,9 +689,14 @@ const handleFixMissingCovers = async () => {
             const pdfBlobOrBuf = file.size <= MAX_PDF_COVER_BYTES ? await file.arrayBuffer() : file;
             if (targetId) {
               await saveMediaBlob('pdfs', targetId, pdfBlobOrBuf);
-              const { coverUrl } =
-                pdfBlobOrBuf instanceof ArrayBuffer ? await renderPdfCover(pdfBlobOrBuf) : { totalPages: 1, coverUrl: '' };
-              const coverPatch = coverUrl ? { coverUrl } : {};
+              const { coverBlob } =
+                pdfBlobOrBuf instanceof ArrayBuffer ? await renderPdfCover(pdfBlobOrBuf) : { totalPages: 1, coverUrl: '', coverBlob: null };
+              let hasCoverBlob = false;
+              if (coverBlob && coverBlob.size > 0 && typeof saveMediaBlob === 'function') {
+                await saveMediaBlob('covers', targetId, coverBlob);
+                hasCoverBlob = true;
+              }
+              const coverPatch = hasCoverBlob ? { coverUrl: '', hasCoverBlob: true } : {};
               setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasPdf: true, ...coverPatch } : b)));
               if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasPdf: true, ...coverPatch } : s));
               logActivity(`Attached PDF "${file.name}"`);
@@ -695,15 +706,21 @@ const handleFixMissingCovers = async () => {
 
             const id = `book-${Date.now()}`;
             await saveMediaBlob('pdfs', id, pdfBlobOrBuf);
-            const { totalPages, coverUrl } =
-              pdfBlobOrBuf instanceof ArrayBuffer ? await renderPdfCover(pdfBlobOrBuf) : { totalPages: 1, coverUrl: '' };
+            const { totalPages, coverBlob } =
+              pdfBlobOrBuf instanceof ArrayBuffer ? await renderPdfCover(pdfBlobOrBuf) : { totalPages: 1, coverUrl: '', coverBlob: null };
+            let hasCoverBlob = false;
+            if (coverBlob && coverBlob.size > 0 && typeof saveMediaBlob === 'function') {
+              await saveMediaBlob('covers', id, coverBlob);
+              hasCoverBlob = true;
+            }
             const title = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
             const newBook = {
               id,
               title: title || 'Untitled PDF',
               author: 'PDF Book',
               isbn: '',
-              coverUrl,
+              coverUrl: '',
+              hasCoverBlob,
               genre: 'PDF',
               status: 'reading',
               totalPages,
@@ -742,6 +759,7 @@ const handleFixMissingCovers = async () => {
               .trim() || 'Untitled EPUB';
           let author = 'Unknown Author';
           let coverUrl = '';
+          let hasCoverBlob = false;
 
           // iPhone-safe EPUB metadata & cover extraction: guarded by size & released before setBooks
           if (window.ePub && file.size <= MAX_EPUB_META_BYTES) {
@@ -757,13 +775,9 @@ const handleFixMissingCovers = async () => {
               if (rawCoverUrl) {
                 const resp = await fetch(rawCoverUrl);
                 const blob = await resp.blob();
-                if (blob.size <= 512 * 1024) {
-                  coverUrl = await new Promise((resolve) => {
-                    const reader = new FileReader();
-                    reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-                    reader.onerror = () => resolve('');
-                    reader.readAsDataURL(blob);
-                  });
+                if (blob && blob.size > 0 && typeof saveMediaBlob === 'function') {
+                  await saveMediaBlob('covers', id, blob);
+                  hasCoverBlob = true;
                 }
               }
             } catch (metaErr) {
@@ -782,6 +796,7 @@ const handleFixMissingCovers = async () => {
             author,
             isbn: '',
             coverUrl,
+            hasCoverBlob,
             genre: 'EPUB',
             status: 'reading',
             totalPages: 300,
@@ -1418,46 +1433,6 @@ const handleFixMissingCovers = async () => {
 
       return (
         <div className="min-h-screen pb-28 max-w-lg mx-auto relative">
-          <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
-            <style>{`
-              @keyframes akwukuSparkleFloat {
-                0%, 100% { opacity: 0.18; transform: translateY(0px) scale(0.85); }
-                50% { opacity: 0.85; transform: translateY(-6px) scale(1.15); }
-              }
-              .akwuku-sparkle {
-                position: absolute;
-                border-radius: 9999px;
-                background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(249,168,212,0.55) 45%, rgba(249,168,212,0) 75%);
-                animation: akwukuSparkleFloat var(--dur, 4.5s) ease-in-out infinite;
-                animation-delay: var(--delay, 0s);
-              }
-            `}</style>
-            {[
-              { top: '7%', left: '12%', size: 5, dur: '4.2s', delay: '0s' },
-              { top: '14%', left: '84%', size: 4, dur: '5.1s', delay: '1.1s' },
-              { top: '23%', left: '28%', size: 3, dur: '3.9s', delay: '2.2s' },
-              { top: '31%', left: '72%', size: 6, dur: '5.6s', delay: '0.6s' },
-              { top: '44%', left: '9%', size: 4, dur: '4.8s', delay: '1.7s' },
-              { top: '52%', left: '90%', size: 5, dur: '4.4s', delay: '2.8s' },
-              { top: '63%', left: '22%', size: 5, dur: '5.3s', delay: '0.9s' },
-              { top: '71%', left: '78%', size: 3, dur: '4.1s', delay: '1.9s' },
-              { top: '82%', left: '42%', size: 4, dur: '5.0s', delay: '2.5s' },
-              { top: '89%', left: '64%', size: 5, dur: '4.7s', delay: '0.4s' },
-            ].map((sp, i) => (
-              <span
-                key={i}
-                className="akwuku-sparkle"
-                style={{
-                  top: sp.top,
-                  left: sp.left,
-                  width: `${sp.size}px`,
-                  height: `${sp.size}px`,
-                  '--dur': sp.dur,
-                  '--delay': sp.delay,
-                }}
-              />
-            ))}
-          </div>
 
           <input ref={fileInputRef} type="file" accept=".epub,.pdf,application/epub+zip,application/pdf,*/*" onChange={handleImportEpub} className="hidden" />
           <input ref={jsonImportInputRef} type="file" accept="application/json" onChange={handleImportJson} className="hidden" />
