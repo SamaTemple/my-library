@@ -222,7 +222,7 @@ function App() {
         setActivityHistory((prev) => [
           { id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, message, date: new Date().toISOString() },
           ...prev,
-        ].slice(0, 50));
+        ].slice(0, 30));
       };
 
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(books)); }, [books]);
@@ -309,7 +309,7 @@ function App() {
             epubPositionsMap,
             pdfPositionsMap,
           });
-        }, 1200);
+        }, 2500);
         return () => clearTimeout(timer);
       }, [cloudHydrated, books, availableTags, journalEntries, promptHistory, activityHistory, theme, dailyGoalMinutes, readingLogs, audioProgressMap, audioChaptersMap, epubPositionsMap, pdfPositionsMap]);
 
@@ -645,14 +645,17 @@ function App() {
           }
         };
 
-        try {
-          const arrayBuf = await file.arrayBuffer();
+        const MAX_EPUB_META_BYTES = 15 * 1024 * 1024;
+        const MAX_PDF_COVER_BYTES = 25 * 1024 * 1024;
 
+        try {
           if (isPdf) {
             showToast('Reading PDF...');
+            const pdfBlobOrBuf = file.size <= MAX_PDF_COVER_BYTES ? await file.arrayBuffer() : file;
             if (targetId) {
-              await saveMediaBlob('pdfs', targetId, arrayBuf);
-              const { coverUrl } = await renderPdfCover(arrayBuf);
+              await saveMediaBlob('pdfs', targetId, pdfBlobOrBuf);
+              const { coverUrl } =
+                pdfBlobOrBuf instanceof ArrayBuffer ? await renderPdfCover(pdfBlobOrBuf) : { totalPages: 1, coverUrl: '' };
               const coverPatch = coverUrl ? { coverUrl } : {};
               setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasPdf: true, ...coverPatch } : b)));
               if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasPdf: true, ...coverPatch } : s));
@@ -662,8 +665,9 @@ function App() {
             }
 
             const id = `book-${Date.now()}`;
-            await saveMediaBlob('pdfs', id, arrayBuf);
-            const { totalPages, coverUrl } = await renderPdfCover(arrayBuf);
+            await saveMediaBlob('pdfs', id, pdfBlobOrBuf);
+            const { totalPages, coverUrl } =
+              pdfBlobOrBuf instanceof ArrayBuffer ? await renderPdfCover(pdfBlobOrBuf) : { totalPages: 1, coverUrl: '' };
             const title = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
             const newBook = {
               id,
@@ -691,7 +695,7 @@ function App() {
 
           showToast('Reading EPUB...');
           if (targetId) {
-            await saveMediaBlob('epubs', targetId, arrayBuf);
+            await saveMediaBlob('epubs', targetId, file);
             setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasEpub: true } : b)));
             if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasEpub: true } : s));
             logActivity(`Attached EPUB "${file.name}"`);
@@ -700,7 +704,7 @@ function App() {
           }
 
           const id = `book-${Date.now()}`;
-          await saveMediaBlob('epubs', id, arrayBuf);
+          await saveMediaBlob('epubs', id, file);
 
           let title =
             file.name
@@ -710,11 +714,12 @@ function App() {
           let author = 'Unknown Author';
           let coverUrl = '';
 
-          // iPhone-safe EPUB metadata & cover extraction using cloned ArrayBuffer
-          if (window.ePub) {
+          // iPhone-safe EPUB metadata & cover extraction: guarded by size & released before setBooks
+          if (window.ePub && file.size <= MAX_EPUB_META_BYTES) {
             let tempBook = null;
             try {
-              tempBook = window.ePub(arrayBuf.slice(0));
+              const metaBuf = await file.arrayBuffer();
+              tempBook = window.ePub(metaBuf);
               await tempBook.ready;
               const meta = await tempBook.loaded.metadata;
               if (meta?.title?.trim()) title = meta.title.trim();
@@ -723,12 +728,14 @@ function App() {
               if (rawCoverUrl) {
                 const resp = await fetch(rawCoverUrl);
                 const blob = await resp.blob();
-                coverUrl = await new Promise((resolve) => {
-                  const reader = new FileReader();
-                  reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-                  reader.onerror = () => resolve('');
-                  reader.readAsDataURL(blob);
-                });
+                if (blob.size <= 512 * 1024) {
+                  coverUrl = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+                    reader.onerror = () => resolve('');
+                    reader.readAsDataURL(blob);
+                  });
+                }
               }
             } catch (metaErr) {
               console.warn('EPUB metadata/cover extraction skipped:', metaErr);
@@ -736,6 +743,7 @@ function App() {
               if (tempBook && typeof tempBook.destroy === 'function') {
                 try { tempBook.destroy(); } catch {}
               }
+              tempBook = null;
             }
           }
 
@@ -760,7 +768,7 @@ function App() {
 
           setBooks((prev) => [newBook, ...prev]);
           logActivity(`Imported EPUB "${title}"`);
-          showToast('EPUB imported!');
+          showToast(file.size > MAX_EPUB_META_BYTES ? 'EPUB imported (large file — tap Fix Missing Covers if needed)' : 'EPUB imported!');
         } catch (err) {
           console.error('Failed to import book:', err);
           showToast(`${isPdf ? 'PDF' : 'EPUB'} failed: ${err?.name || 'Error'} — ${err?.message || 'check console'}`);
@@ -881,7 +889,7 @@ function App() {
             tags: [picked.tag],
           };
           setCurrentPrompt(item);
-          setPromptHistory((prev) => [item, ...prev].slice(0, 30));
+          setPromptHistory((prev) => [item, ...prev].slice(0, 20));
           logActivity(`Drew prompt: "${item.title}"`);
         } catch {
           showToast('Could not fetch prompt');
