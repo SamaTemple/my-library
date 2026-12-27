@@ -21,19 +21,20 @@ function readStorage(key, fallback) {
       return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
     }
 
-    function openMediaDB() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open('MyLibraryEpubDB', 3);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains('epubs')) db.createObjectStore('epubs');
-          if (!db.objectStoreNames.contains('pdfs')) db.createObjectStore('pdfs');
-          if (!db.objectStoreNames.contains('audiobooks')) db.createObjectStore('audiobooks');
-        };
-        req.onsuccess = (e) => resolve(e.target.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
+ function openMediaDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('MyLibraryEpubDB', 4);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('epubs')) db.createObjectStore('epubs');
+      if (!db.objectStoreNames.contains('pdfs')) db.createObjectStore('pdfs');
+      if (!db.objectStoreNames.contains('audiobooks')) db.createObjectStore('audiobooks');
+      if (!db.objectStoreNames.contains('covers')) db.createObjectStore('covers');
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = () => reject(req.error);
+  });
+}
 
     async function saveMediaBlob(storeName, id, blob) {
       const db = await openMediaDB();
@@ -64,6 +65,7 @@ function readStorage(key, fallback) {
         tx.onerror = () => reject(tx.error);
       });
     }
+
 
 window.readStorage = readStorage;
 window.formatSeconds = formatSeconds;
