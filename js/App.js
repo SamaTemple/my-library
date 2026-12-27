@@ -646,9 +646,8 @@ function App() {
         };
 
         try {
-          const arrayBuf = await file.arrayBuffer();
-
           if (isPdf) {
+            const arrayBuf = await file.arrayBuffer();
             showToast('Reading PDF...');
             if (targetId) {
               await saveMediaBlob('pdfs', targetId, arrayBuf);
@@ -689,9 +688,9 @@ function App() {
             return;
           }
 
-          showToast('Reading EPUB...');
+          showToast('Saving EPUB...');
           if (targetId) {
-            await saveMediaBlob('epubs', targetId, arrayBuf);
+            await saveMediaBlob('epubs', targetId, file);
             setBooks((prev) => prev.map((b) => (b.id === targetId ? { ...b, hasEpub: true } : b)));
             if (selectedBook?.id === targetId) setSelectedBook((s) => (s ? { ...s, hasEpub: true } : s));
             logActivity(`Attached EPUB "${file.name}"`);
@@ -699,65 +698,31 @@ function App() {
             return;
           }
 
-         let epub = null;
-          try {
-            const id = `book-${Date.now()}`;
-            await saveMediaBlob('epubs', id, arrayBuf);
+          const id = `book-${Date.now()}`;
+          await saveMediaBlob('epubs', id, file);
 
-            let title = file.name.replace(/\.epub$/i, '').replace(/[_-]+/g, ' ').trim() || 'Untitled EPUB';
-            let author = 'Unknown Author';
-            let summary = '';
-            let coverUrl = '';
-
-            if (window.ePub) {
-              epub = window.ePub(arrayBuf);
-              try {
-                const meta = (await epub.loaded.metadata) || {};
-                if (meta.title) title = String(meta.title).trim() || title;
-                if (meta.creator) author = String(meta.creator).trim() || author;
-                if (meta.description) summary = String(meta.description).replace(/<[^>]*>/g, '');
-              } catch (metaErr) {
-                console.warn('EPUB metadata fallback:', metaErr);
-              }
-              try {
-                const cUrl = await epub.coverUrl();
-                if (cUrl) {
-                  const resp = await fetch(cUrl);
-                  const blob = await resp.blob();
-                  coverUrl = await new Promise((resolve) => {
-                    const reader = new FileReader();
-                    reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-                    reader.onerror = () => resolve('');
-                    reader.readAsDataURL(blob);
-                  });
-                }
-              } catch {}
-            }
-
-            const newBook = {
-              id,
-              title,
-              author,
-              isbn: '',
-              coverUrl,
-              genre: 'EPUB',
-              status: 'reading',
-              totalPages: 300,
-              currentPage: 0,
-              summary,
-              tags: [],
-              accentColor: FALLBACK_COLORS[books.length % FALLBACK_COLORS.length],
-              hasEpub: true,
-              hasPdf: false,
-              hasAudio: false,
-              lastOpened: Date.now(),
-            };
-            setBooks((prev) => [newBook, ...prev]);
-            logActivity(`Imported EPUB "${title}"`);
-            showToast('EPUB imported!');
-          } finally {
-            try { epub?.destroy?.(); } catch {}
-          }
+          const title = file.name.replace(/\.epub$/i, '').replace(/[_-]+/g, ' ').trim() || 'Untitled EPUB';
+          const newBook = {
+            id,
+            title,
+            author: 'Unknown Author',
+            isbn: '',
+            coverUrl: '',
+            genre: 'EPUB',
+            status: 'reading',
+            totalPages: 300,
+            currentPage: 0,
+            summary: `Imported from ${file.name}`,
+            tags: [],
+            accentColor: FALLBACK_COLORS[books.length % FALLBACK_COLORS.length],
+            hasEpub: true,
+            hasPdf: false,
+            hasAudio: false,
+            lastOpened: Date.now(),
+          };
+          setBooks((prev) => [newBook, ...prev]);
+          logActivity(`Imported EPUB "${title}"`);
+          showToast('EPUB imported!');
         } catch (err) {
           console.error('Failed to import book:', err);
           showToast(`${isPdf ? 'PDF' : 'EPUB'} failed: ${err?.name || 'Error'} — ${err?.message || 'check console'}`);
