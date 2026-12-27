@@ -1,5 +1,3 @@
-// BookCover component
-
 const { useState, useEffect } = React;
 
 function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = false }) {
@@ -16,7 +14,11 @@ function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = 
     setFailed(false);
 
     async function loadLocalCover() {
-      if (!book?.id || hasRemoteOrDataUrl || typeof window.getMediaBlob !== 'function') {
+      if (!book?.id || typeof window.getMediaBlob !== 'function') {
+        if (active) setLocalCoverUrl('');
+        return;
+      }
+      if (hasRemoteOrDataUrl && !book?.hasCoverBlob) {
         if (active) setLocalCoverUrl('');
         return;
       }
@@ -44,7 +46,7 @@ function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = 
     };
   }, [book?.id, book?.coverUrl, book?.hasCoverBlob, hasRemoteOrDataUrl]);
 
-  const effectiveSrc = hasRemoteOrDataUrl ? book.coverUrl : localCoverUrl;
+  const effectiveSrc = localCoverUrl || (hasRemoteOrDataUrl ? book.coverUrl : '');
   const showImage = Boolean(effectiveSrc) && !failed;
   const bg = book?.accentColor || '#9d174d';
 
