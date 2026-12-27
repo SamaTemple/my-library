@@ -4,13 +4,41 @@ const { useState, useEffect } = React;
 
 function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = false }) {
   const [failed, setFailed] = useState(false);
+  const [localCoverUrl, setLocalCoverUrl] = useState('');
 
   useEffect(() => {
     setFailed(false);
-  }, [book?.coverUrl]);
+  }, [book?.coverUrl, book?.hasCoverBlob]);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+
+    async function loadLocalCover() {
+      if (!book?.id || !book?.hasCoverBlob || (book?.coverUrl && !String(book.coverUrl).startsWith('blob:'))) {
+        if (active) setLocalCoverUrl('');
+        return;
+      }
+      try {
+        const blob = await window.getMediaBlob('covers', book.id);
+        if (!active || !blob) return;
+        objectUrl = URL.createObjectURL(blob);
+        setLocalCoverUrl(objectUrl);
+      } catch {
+        if (active) setLocalCoverUrl('');
+      }
+    }
+
+    loadLocalCover();
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [book?.id, book?.hasCoverBlob, book?.coverUrl]);
 
   const isDeadBlob = typeof book?.coverUrl === 'string' && book.coverUrl.startsWith('blob:');
-  const showImage = Boolean(book?.coverUrl) && !failed && !isDeadBlob;
+  const effectiveSrc = !isDeadBlob && book?.coverUrl ? book.coverUrl : localCoverUrl;
+  const showImage = Boolean(effectiveSrc) && !failed;
   const bg = book?.accentColor || '#9d174d';
 
   return (
