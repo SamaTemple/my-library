@@ -12,22 +12,13 @@ function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = 
     let objectUrl = '';
 
     setFailed(false);
+    setLocalCoverUrl('');
 
     async function loadLocalCover() {
-      if (!book?.id || typeof window.getMediaBlob !== 'function') {
-        if (active) setLocalCoverUrl('');
-        return;
-      }
-      if (hasRemoteOrDataUrl && !book?.hasCoverBlob) {
-        if (active) setLocalCoverUrl('');
-        return;
-      }
+      if (!book?.id || typeof window.getMediaBlob !== 'function') return;
       try {
         const blob = await window.getMediaBlob('covers', book.id);
-        if (!active || !blob) {
-          if (active) setLocalCoverUrl('');
-          return;
-        }
+        if (!active || !blob || blob.size === 0) return;
         objectUrl = URL.createObjectURL(blob);
         if (active) {
           setLocalCoverUrl(objectUrl);
@@ -35,7 +26,7 @@ function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = 
           URL.revokeObjectURL(objectUrl);
         }
       } catch {
-        if (active) setLocalCoverUrl('');
+        // Leave localCoverUrl empty and fall back to coverUrl
       }
     }
 
@@ -44,7 +35,7 @@ function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = 
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [book?.id, book?.coverUrl, book?.hasCoverBlob, hasRemoteOrDataUrl]);
+  }, [book?.id, book?.coverUrl, book?.hasCoverBlob]);
 
   const effectiveSrc = localCoverUrl || (hasRemoteOrDataUrl ? book.coverUrl : '');
   const showImage = Boolean(effectiveSrc) && !failed;
@@ -61,7 +52,13 @@ function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = 
         <img
           src={effectiveSrc}
           alt={book.title || 'Book cover'}
-          onError={() => setFailed(true)}
+          onError={() => {
+            if (localCoverUrl && hasRemoteOrDataUrl && effectiveSrc === localCoverUrl) {
+              setLocalCoverUrl('');
+              return;
+            }
+            setFailed(true);
+          }}
           onLoad={(e) => {
             if (e.currentTarget.naturalWidth <= 2) setFailed(true);
           }}
