@@ -6,24 +6,32 @@ function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = 
   const [failed, setFailed] = useState(false);
   const [localCoverUrl, setLocalCoverUrl] = useState('');
 
-  useEffect(() => {
-    setFailed(false);
-  }, [book?.coverUrl, book?.hasCoverBlob]);
+  const isDeadBlob = typeof book?.coverUrl === 'string' && book.coverUrl.startsWith('blob:');
+  const hasRemoteOrDataUrl = Boolean(book?.coverUrl) && !isDeadBlob;
 
   useEffect(() => {
     let active = true;
     let objectUrl = '';
 
+    setFailed(false);
+
     async function loadLocalCover() {
-      if (!book?.id || !book?.hasCoverBlob || (book?.coverUrl && !String(book.coverUrl).startsWith('blob:'))) {
+      if (!book?.id || hasRemoteOrDataUrl || typeof window.getMediaBlob !== 'function') {
         if (active) setLocalCoverUrl('');
         return;
       }
       try {
         const blob = await window.getMediaBlob('covers', book.id);
-        if (!active || !blob) return;
+        if (!active || !blob) {
+          if (active) setLocalCoverUrl('');
+          return;
+        }
         objectUrl = URL.createObjectURL(blob);
-        setLocalCoverUrl(objectUrl);
+        if (active) {
+          setLocalCoverUrl(objectUrl);
+        } else {
+          URL.revokeObjectURL(objectUrl);
+        }
       } catch {
         if (active) setLocalCoverUrl('');
       }
@@ -34,10 +42,9 @@ function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = 
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [book?.id, book?.hasCoverBlob, book?.coverUrl]);
+  }, [book?.id, book?.coverUrl, book?.hasCoverBlob, hasRemoteOrDataUrl]);
 
-  const isDeadBlob = typeof book?.coverUrl === 'string' && book.coverUrl.startsWith('blob:');
-  const effectiveSrc = !isDeadBlob && book?.coverUrl ? book.coverUrl : localCoverUrl;
+  const effectiveSrc = hasRemoteOrDataUrl ? book.coverUrl : localCoverUrl;
   const showImage = Boolean(effectiveSrc) && !failed;
   const bg = book?.accentColor || '#9d174d';
 
@@ -50,7 +57,7 @@ function BookCover({ book, className = 'w-[92px] h-[138px]', onClick, isShelf = 
       <div className="absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/35 via-white/10 to-transparent z-10 pointer-events-none" />
       {showImage ? (
         <img
-          src={book.coverUrl}
+          src={effectiveSrc}
           alt={book.title || 'Book cover'}
           onError={() => setFailed(true)}
           onLoad={(e) => {
