@@ -65,8 +65,36 @@ function readStorage(key, fallback) {
         tx.onerror = () => reject(tx.error);
       });
     }
+async function migrateBase64CoversToIDB(books, setBooks) {
+  if (!Array.isArray(books) || typeof window.saveMediaBlob !== 'function') return books;
+  let migrated = 0;
+  const nextBooks = [];
 
+  for (const b of books) {
+    if (typeof b?.coverUrl === 'string' && b.coverUrl.startsWith('data:image/')) {
+      try {
+        const res = await fetch(b.coverUrl);
+        const blob = await res.blob();
+        if (blob && blob.size > 0) {
+          await window.saveMediaBlob('covers', b.id, blob);
+          nextBooks.push({ ...b, coverUrl: '', hasCoverBlob: true });
+          migrated += 1;
+          continue;
+        }
+      } catch (err) {
+        console.warn('Cover migration skipped for', b.id, err);
+      }
+    }
+    nextBooks.push(b);
+  }
 
+  if (migrated > 0 && typeof setBooks === 'function') {
+    setBooks(nextBooks);
+  }
+  return nextBooks;
+}
+
+window.migrateBase64CoversToIDB = migrateBase64CoversToIDB;
 window.readStorage = readStorage;
 window.formatSeconds = formatSeconds;
 window.openMediaDB = openMediaDB;
