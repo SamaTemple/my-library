@@ -470,35 +470,64 @@ function App() {
         handleUpdateBookField(book.id, { coverUrl: nextUrl });
         showToast(`Switched cover (${((idx + 1) % alts.length) + 1}/${alts.length})`);
       };
+const handleFixMissingCovers = async () => {
+  const targets = [];
+  for (const b of books) {
+    const hasBlob = b.hasCoverBlob || (typeof window.getMediaBlob === 'function' && Boolean(await window.getMediaBlob('covers', b.id)));
+    const hasGoodUrl = Boolean(b.coverUrl) && !String(b.coverUrl).startsWith('blob:');
+    if (!hasBlob && !hasGoodUrl) targets.push(b);
+  }
 
-      const handleFixMissingCovers = async () => {
-        const targets = books.filter((b) => !b.coverUrl || String(b.coverUrl).startsWith('blob:'));
-        if (targets.length === 0) {
-          showToast('All books already have covers!');
-          return;
-        }
-        setIsFixingCovers(true);
-        showToast(`Fixing ${targets.length} cover(s)...`);
-        let fixed = 0;
-        for (const b of targets) {
-          try {
-            const q = `${b.title || ''} ${b.author && b.author !== 'Unknown Author' && b.author !== 'PDF Book' ? b.author : ''}`.trim();
-            if (!q) continue;
-            const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=1`);
-            const data = await res.json();
-            const coverId = data.docs?.[0]?.cover_i;
-            if (coverId) {
-              const url = `https://covers.openlibrary.org/b/id/${coverId}-L.jpg`;
-              setBooks((prev) => prev.map((item) => (item.id === b.id ? { ...item, coverUrl: url } : item)));
-              fixed += 1;
+  if (targets.length === 0) {
+    showToast('All books already have covers!');
+    return;
+  }
+
+  setIsFixingCovers(true);
+  showToast(`Fixing ${targets.length} cover(s)...`);
+  let fixed = 0;
+
+  for (const b of targets) {
+    try {
+      const q = `${b.title || ''} ${b.author && b.author !== 'Unknown Author' && b.author !== 'PDF Book' ? b.author : ''}`.trim();
+      if (!q) continue;
+      const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=1`);
+      const data = await res.json();
+      const coverId = data.docs?.[0]?.cover_i;
+      if (coverId) {
+        const url = `https://covers.openlibrary.org/b/id/${coverId}-L.jpg`;
+        let savedBlob = false;
+        try {
+          const imgRes = await fetch(url);
+          if (imgRes.ok) {
+            const blob = await imgRes.blob();
+            if (blob.size > 0 && typeof saveMediaBlob === 'function') {
+              await saveMediaBlob('covers', b.id, blob);
+              savedBlob = true;
             }
-          } catch {}
+          }
+        } catch (blobErr) {
+          console.warn('Cover Blob cache skipped for', b.id, blobErr);
         }
-        setIsFixingCovers(false);
-        if (fixed > 0) logActivity(`Fixed ${fixed} missing book cover(s)`);
-        showToast(fixed > 0 ? `Updated ${fixed} cover(s)!` : 'No matching covers found');
-      };
 
+        setBooks((prev) =>
+          prev.map((item) =>
+            item.id === b.id
+              ? { ...item, coverUrl: savedBlob ? '' : url, hasCoverBlob: savedBlob || item.hasCoverBlob }
+              : item
+          )
+        );
+        fixed += 1;
+      }
+    } catch (err) {
+      console.warn('Fix Missing Covers failed for', b.id, err);
+    }
+  }
+
+  setIsFixingCovers(false);
+  if (fixed > 0) logActivity(`Fixed ${fixed} missing book cover(s)`);
+  showToast(fixed > 0 ? `Updated ${fixed} cover(s)!` : 'No matching covers found');
+};
       const handleToggleBookTag = (bookId, tag) => {
         setBooks((prev) =>
           prev.map((b) => {
