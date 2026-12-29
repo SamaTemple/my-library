@@ -26,8 +26,12 @@ const PdfReader = window.PdfReader;
 const ReaderAvatarMascot = window.ReaderAvatarMascot;
 const BookCover = window.BookCover;
 
+const TBR_CART_STORAGE_KEY = 'my_library_v2_tbr_cart';
+
 function App() {
       const [books, setBooks] = useState(() => readStorage(STORAGE_KEYS.BOOKS, []));
+      const [tbrCartIds, setTbrCartIds] = useState(() => readStorage(TBR_CART_STORAGE_KEY, []));
+      const [cartFinish, setCartFinish] = useState('green');
       const [availableTags, setAvailableTags] = useState(() => readStorage(STORAGE_KEYS.TAGS, DEFAULT_TAGS));
       const [journalEntries, setJournalEntries] = useState(() => readStorage(STORAGE_KEYS.JOURNAL, []));
       const [promptHistory, setPromptHistory] = useState(() => readStorage(STORAGE_KEYS.PROMPTS, []));
@@ -226,6 +230,7 @@ function App() {
       };
 
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.BOOKS, JSON.stringify(books)); }, [books]);
+      useEffect(() => { localStorage.setItem(TBR_CART_STORAGE_KEY, JSON.stringify(tbrCartIds)); }, [tbrCartIds]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.TAGS, JSON.stringify(availableTags)); }, [availableTags]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.JOURNAL, JSON.stringify(journalEntries)); }, [journalEntries]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.PROMPTS, JSON.stringify(promptHistory)); }, [promptHistory]);
@@ -276,6 +281,7 @@ function App() {
                 : remote.books;
               setBooks(migrated);
             }
+            if (Array.isArray(remote.tbrCartIds)) setTbrCartIds(remote.tbrCartIds);
             if (Array.isArray(remote.availableTags)) setAvailableTags(remote.availableTags);
             if (Array.isArray(remote.journalEntries)) setJournalEntries(remote.journalEntries);
             if (Array.isArray(remote.promptHistory)) setPromptHistory(remote.promptHistory);
@@ -302,6 +308,7 @@ function App() {
         const timer = setTimeout(() => {
           window.__cloudSync.saveState({
             books,
+            tbrCartIds,
             availableTags,
             journalEntries,
             promptHistory,
@@ -316,7 +323,7 @@ function App() {
           });
         }, 2500);
         return () => clearTimeout(timer);
-      }, [cloudHydrated, books, availableTags, journalEntries, promptHistory, activityHistory, theme, dailyGoalMinutes, readingLogs, audioProgressMap, audioChaptersMap, epubPositionsMap, pdfPositionsMap]);
+      }, [cloudHydrated, books, tbrCartIds, availableTags, journalEntries, promptHistory, activityHistory, theme, dailyGoalMinutes, readingLogs, audioProgressMap, audioChaptersMap, epubPositionsMap, pdfPositionsMap]);
 
       const calendarCells = useMemo(() => {
         const { year, month } = calendarMonth;
@@ -329,15 +336,48 @@ function App() {
         return cells;
       }, [calendarMonth]);
 
+      const tbrCartSet = useMemo(() => new Set(tbrCartIds), [tbrCartIds]);
+
+      const tbrCartBooks = useMemo(() => {
+        const bookMap = new Map(books.map((b) => [b.id, b]));
+        return tbrCartIds.map((id) => bookMap.get(id)).filter(Boolean);
+      }, [books, tbrCartIds]);
+
+      const cartTiers = useMemo(() => {
+        return [0, 1, 2].map((tierIdx) => tbrCartBooks.filter((_, i) => i % 3 === tierIdx));
+      }, [tbrCartBooks]);
+
+      const moveBookToCart = (book) => {
+        if (!book?.id) return;
+        if (tbrCartSet.has(book.id)) {
+          showToast(`"${book.title}" is already in your TBR Cart`);
+          return;
+        }
+        setTbrCartIds((prev) => [...prev, book.id]);
+        logActivity(`Moved "${book.title}" to TBR Cart`);
+        showToast(`Moved "${book.title}" to TBR Cart`);
+      };
+
+      const removeBookFromCart = (bookId) => {
+        const bk = books.find((b) => b.id === bookId);
+        setTbrCartIds((prev) => prev.filter((id) => id !== bookId));
+        if (bk) {
+          logActivity(`Removed "${bk.title}" from TBR Cart`);
+          showToast(`Removed "${bk.title}" from TBR Cart`);
+        }
+      };
+
       const filteredBooks = useMemo(() => {
         return books
           .filter((b) => {
-            const matchesStatus = statusFilter === 'all' || b.status === statusFilter;
+            const matchesStatus =
+              statusFilter === 'all' ||
+              (statusFilter === 'cart' ? tbrCartSet.has(b.id) : b.status === statusFilter);
             const matchesTag = !activeTagFilter || (b.tags || []).includes(activeTagFilter);
             return matchesStatus && matchesTag;
           })
           .sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
-      }, [books, statusFilter, activeTagFilter]);
+      }, [books, statusFilter, activeTagFilter, tbrCartSet]);
 
       const shelfRows = useMemo(() => {
         if (filteredBooks.length === 0) {
@@ -469,64 +509,66 @@ function App() {
         }
         showToast(`Switched cover (${((idx + 1) % alts.length) + 1}/${alts.length})`);
       };
-const handleFixMissingCovers = async () => {
-  const targets = [];
-  for (const b of books) {
-    const hasBlob = b.hasCoverBlob || (typeof window.getMediaBlob === 'function' && Boolean(await window.getMediaBlob('covers', b.id)));
-    const hasGoodUrl = Boolean(b.coverUrl) && !String(b.coverUrl).startsWith('blob:');
-    if (!hasBlob && !hasGoodUrl) targets.push(b);
-  }
 
-  if (targets.length === 0) {
-    showToast('All books already have covers!');
-    return;
-  }
-
-  setIsFixingCovers(true);
-  showToast(`Fixing ${targets.length} cover(s)...`);
-  let fixed = 0;
-
-  for (const b of targets) {
-    try {
-      const q = `${b.title || ''} ${b.author && b.author !== 'Unknown Author' && b.author !== 'PDF Book' ? b.author : ''}`.trim();
-      if (!q) continue;
-      const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=1`);
-      const data = await res.json();
-      const coverId = data.docs?.[0]?.cover_i;
-      if (coverId) {
-        const url = `https://covers.openlibrary.org/b/id/${coverId}-L.jpg`;
-        let savedBlob = false;
-        try {
-          const imgRes = await fetch(url);
-          if (imgRes.ok) {
-            const blob = await imgRes.blob();
-            if (blob.size > 0 && typeof saveMediaBlob === 'function') {
-              await saveMediaBlob('covers', b.id, blob);
-              savedBlob = true;
-            }
-          }
-        } catch (blobErr) {
-          console.warn('Cover Blob cache skipped for', b.id, blobErr);
+      const handleFixMissingCovers = async () => {
+        const targets = [];
+        for (const b of books) {
+          const hasBlob = b.hasCoverBlob || (typeof window.getMediaBlob === 'function' && Boolean(await window.getMediaBlob('covers', b.id)));
+          const hasGoodUrl = Boolean(b.coverUrl) && !String(b.coverUrl).startsWith('blob:');
+          if (!hasBlob && !hasGoodUrl) targets.push(b);
         }
 
-        setBooks((prev) =>
-          prev.map((item) =>
-            item.id === b.id
-              ? { ...item, coverUrl: savedBlob ? '' : url, hasCoverBlob: savedBlob || item.hasCoverBlob }
-              : item
-          )
-        );
-        fixed += 1;
-      }
-    } catch (err) {
-      console.warn('Fix Missing Covers failed for', b.id, err);
-    }
-  }
+        if (targets.length === 0) {
+          showToast('All books already have covers!');
+          return;
+        }
 
-  setIsFixingCovers(false);
-  if (fixed > 0) logActivity(`Fixed ${fixed} missing book cover(s)`);
-  showToast(fixed > 0 ? `Updated ${fixed} cover(s)!` : 'No matching covers found');
-};
+        setIsFixingCovers(true);
+        showToast(`Fixing ${targets.length} cover(s)...`);
+        let fixed = 0;
+
+        for (const b of targets) {
+          try {
+            const q = `${b.title || ''} ${b.author && b.author !== 'Unknown Author' && b.author !== 'PDF Book' ? b.author : ''}`.trim();
+            if (!q) continue;
+            const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=1`);
+            const data = await res.json();
+            const coverId = data.docs?.[0]?.cover_i;
+            if (coverId) {
+              const url = `https://covers.openlibrary.org/b/id/${coverId}-L.jpg`;
+              let savedBlob = false;
+              try {
+                const imgRes = await fetch(url);
+                if (imgRes.ok) {
+                  const blob = await imgRes.blob();
+                  if (blob.size > 0 && typeof saveMediaBlob === 'function') {
+                    await saveMediaBlob('covers', b.id, blob);
+                    savedBlob = true;
+                  }
+                }
+              } catch (blobErr) {
+                console.warn('Cover Blob cache skipped for', b.id, blobErr);
+              }
+
+              setBooks((prev) =>
+                prev.map((item) =>
+                  item.id === b.id
+                    ? { ...item, coverUrl: savedBlob ? '' : url, hasCoverBlob: savedBlob || item.hasCoverBlob }
+                    : item
+                )
+              );
+              fixed += 1;
+            }
+          } catch (err) {
+            console.warn('Fix Missing Covers failed for', b.id, err);
+          }
+        }
+
+        setIsFixingCovers(false);
+        if (fixed > 0) logActivity(`Fixed ${fixed} missing book cover(s)`);
+        showToast(fixed > 0 ? `Updated ${fixed} cover(s)!` : 'No matching covers found');
+      };
+
       const handleToggleBookTag = (bookId, tag) => {
         setBooks((prev) =>
           prev.map((b) => {
@@ -543,6 +585,7 @@ const handleFixMissingCovers = async () => {
       const handleDeleteBook = async (book) => {
         if (!book) return;
         setBooks((prev) => prev.filter((b) => b.id !== book.id));
+        setTbrCartIds((prev) => prev.filter((id) => id !== book.id));
         setSelectedBook(null);
         setIsBookTimerRunning(false);
         try {
@@ -561,7 +604,7 @@ const handleFixMissingCovers = async () => {
       };
 
       const handleExportJson = () => {
-        const payload = { books, availableTags, journalEntries, promptHistory, activityHistory, exportedAt: new Date().toISOString() };
+        const payload = { books, tbrCartIds, availableTags, journalEntries, promptHistory, activityHistory, exportedAt: new Date().toISOString() };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -580,6 +623,7 @@ const handleFixMissingCovers = async () => {
           try {
             const parsed = JSON.parse(ev.target.result);
             if (Array.isArray(parsed.books)) setBooks(parsed.books);
+            if (Array.isArray(parsed.tbrCartIds)) setTbrCartIds(parsed.tbrCartIds);
             if (Array.isArray(parsed.availableTags)) setAvailableTags(parsed.availableTags);
             if (Array.isArray(parsed.journalEntries)) setJournalEntries(parsed.journalEntries);
             if (Array.isArray(parsed.promptHistory)) setPromptHistory(parsed.promptHistory);
@@ -1424,6 +1468,8 @@ const handleFixMissingCovers = async () => {
         setReaderControlsVisible((v) => !v);
       };
 
+      const isGreenCart = cartFinish === 'green';
+
       return (
         <div className="min-h-screen pb-28 max-w-lg mx-auto relative">
 
@@ -1450,7 +1496,14 @@ const handleFixMissingCovers = async () => {
                 <button type="button" onClick={() => standaloneAudioImportRef.current?.click()} className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 border theme-accent-border">
                   <Icon name="Headphones" size={14} /><span>Import Audio</span>
                 </button>
-                {[{ id: 'all', label: 'All' }, { id: 'reading', label: 'Reading' }, { id: 'up-next', label: 'Up Next' }, { id: 'finished', label: 'Finished' }, { id: 'dnf', label: 'DNF' }].map((f) => (
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'reading', label: 'Reading' },
+                  { id: 'up-next', label: 'Up Next' },
+                  { id: 'finished', label: 'Finished' },
+                  { id: 'dnf', label: 'DNF' },
+                  { id: 'cart', label: `Cart (${tbrCartBooks.length})` },
+                ].map((f) => (
                   <button key={f.id} type="button" onClick={() => setStatusFilter(f.id)} className={`px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition whitespace-nowrap ${statusFilter === f.id ? 'pill-active text-white' : 'bg-white/10 theme-text-muted hover:bg-white/15'}`}>
                     {f.label}
                   </button>
@@ -1486,6 +1539,11 @@ const handleFixMissingCovers = async () => {
                               className="w-[92px] h-[138px]"
                               onClick={() => { setSelectedBook(item.book); setShowCoverPicker(false); setIsBookTimerRunning(false); setBookTimerSeconds(0); }}
                             />
+                            {tbrCartSet.has(item.book.id) && (
+                              <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-emerald-900/90 border border-emerald-300/40 text-[9px] font-bold text-emerald-100 pointer-events-none">
+                                Cart
+                              </span>
+                            )}
                             {(item.book.altCovers || []).length > 1 && (
                               <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded-full bg-black/75 text-[9px] font-bold text-white pointer-events-none">
                                 {item.book.altCovers.length} covers
@@ -1507,9 +1565,141 @@ const handleFixMissingCovers = async () => {
                   </div>
                 ))}
                 {filteredBooks.length === 0 && (
-                  <p className="text-center text-xs theme-text-muted pt-1">Your shelf is empty — tap + to add a book or upload an EPUB/PDF.</p>
+                  <p className="text-center text-xs theme-text-muted pt-1">
+                    {statusFilter === 'cart'
+                      ? 'No books in your TBR Cart yet — open any book to move it there.'
+                      : 'Your shelf is empty — tap + to add a book or upload an EPUB/PDF.'}
+                  </p>
                 )}
               </div>
+            </div>
+          )}
+
+          {activeTab === 'cart' && (
+            <div className="px-4 space-y-5" style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))' }}>
+              <header className="flex items-start justify-between gap-2">
+                <div>
+                  <h1 className="font-serif text-3xl font-bold text-white">TBR Cart</h1>
+                  <p className="text-sm theme-text-muted mt-0.5">{tbrCartBooks.length} books queued across 3 tiers</p>
+                </div>
+                <div className="inline-flex rounded-full bg-white/10 p-1 border border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => setCartFinish('green')}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${isGreenCart ? 'bg-[#1f4d3b] text-white' : 'theme-text-muted'}`}
+                  >
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#2f6f55]" />
+                    <span>Forest</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCartFinish('white')}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${!isGreenCart ? 'bg-zinc-100 text-zinc-900' : 'theme-text-muted'}`}
+                  >
+                    <span className="w-2.5 h-2.5 rounded-full bg-white border border-zinc-400" />
+                    <span>White</span>
+                  </button>
+                </div>
+              </header>
+
+              <div
+                className="relative rounded-3xl px-3.5 py-5 space-y-6 border shadow-2xl overflow-hidden"
+                style={{
+                  backgroundColor: isGreenCart ? '#132820' : '#eceef0',
+                  borderColor: isGreenCart ? 'rgba(167, 243, 208, 0.2)' : 'rgba(24, 24, 27, 0.14)',
+                }}
+              >
+                <div
+                  className="pointer-events-none absolute top-0 bottom-0 left-2 w-1.5 rounded-full opacity-80"
+                  style={{ backgroundColor: isGreenCart ? '#255a45' : '#cfd4da' }}
+                />
+                <div
+                  className="pointer-events-none absolute top-0 bottom-0 right-2 w-1.5 rounded-full opacity-80"
+                  style={{ backgroundColor: isGreenCart ? '#255a45' : '#cfd4da' }}
+                />
+
+                {[
+                  { label: 'Top Tier', books: cartTiers[0] },
+                  { label: 'Middle Tier', books: cartTiers[1] },
+                  { label: 'Bottom Tier', books: cartTiers[2] },
+                ].map((tier) => (
+                  <div key={tier.label} className="relative z-10 space-y-2">
+                    <div className="flex items-center justify-between px-1">
+                      <span
+                        className="text-[10px] font-bold uppercase tracking-wider"
+                        style={{ color: isGreenCart ? '#a7f3d0' : '#3f3f46' }}
+                      >
+                        {tier.label}
+                      </span>
+                      <span
+                        className="text-[10px] font-mono"
+                        style={{ color: isGreenCart ? 'rgba(236, 253, 245, 0.7)' : '#71717a' }}
+                      >
+                        {tier.books.length}
+                      </span>
+                    </div>
+
+                    <div
+                      className="rounded-2xl px-3 pt-3 pb-2 border-b-4 shadow-inner min-h-[126px]"
+                      style={{
+                        backgroundColor: isGreenCart ? '#1f4d3b' : '#ffffff',
+                        borderColor: isGreenCart ? '#143327' : '#d4d4d8',
+                      }}
+                    >
+                      {tier.books.length === 0 ? (
+                        <div
+                          className="h-[96px] flex items-center justify-center text-xs italic"
+                          style={{ color: isGreenCart ? 'rgba(236, 253, 245, 0.65)' : '#71717a' }}
+                        >
+                          Empty tray
+                        </div>
+                      ) : (
+                        <div className="flex items-end gap-2.5 overflow-x-auto pb-1">
+                          {tier.books.map((bk) => (
+                            <div key={bk.id} className="flex-shrink-0 w-[76px] flex flex-col items-center gap-1 group">
+                              <div className="relative">
+                                <BookCover
+                                  book={bk}
+                                  isShelf
+                                  className="w-[72px] h-[106px]"
+                                  onClick={() => { setSelectedBook(bk); setShowCoverPicker(false); setIsBookTimerRunning(false); setBookTimerSeconds(0); }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => removeBookFromCart(bk.id)}
+                                  aria-label={`Remove ${bk.title} from TBR Cart`}
+                                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/80 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer hover:bg-rose-600"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                              <span
+                                className="text-[10px] font-semibold truncate w-full text-center"
+                                style={{ color: isGreenCart ? '#ecfdf5' : '#18181b' }}
+                              >
+                                {bk.title}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {tbrCartBooks.length === 0 && (
+                <div className="text-center space-y-2 py-2">
+                  <p className="text-xs theme-text-muted">Your TBR Cart is empty.</p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('library')}
+                    className="px-4 py-2 rounded-full pill-active text-white text-xs font-bold cursor-pointer"
+                  >
+                    Browse Library to Move Books
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -1867,6 +2057,33 @@ const handleFixMissingCovers = async () => {
                     <p className="text-xs text-[#fce7f3]/90 leading-relaxed whitespace-pre-wrap">{selectedBook.summary}</p>
                   </div>
                 )}
+
+                <div className="flex flex-wrap gap-2">
+                  {tbrCartSet.has(selectedBook.id) ? (
+                    <button
+                      type="button"
+                      onClick={() => removeBookFromCart(selectedBook.id)}
+                      className="flex-1 py-2 rounded-2xl bg-emerald-500/20 hover:bg-rose-500/25 border border-emerald-300/35 text-emerald-200 hover:text-white text-xs font-bold cursor-pointer transition"
+                    >
+                      In TBR Cart • Remove
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => moveBookToCart(selectedBook)}
+                      className="flex-1 py-2 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold cursor-pointer transition"
+                    >
+                      Move to TBR Cart
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => { setIsBookTimerRunning(false); setSelectedBook(null); setActiveTab('cart'); }}
+                    className="px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-[#f9a8d4] hover:text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Open Cart ({tbrCartBooks.length})
+                  </button>
+                </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <select value={selectedBook.status || 'up-next'} onChange={(e) => handleUpdateBookField(selectedBook.id, { status: e.target.value })} className="px-3 py-1.5 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white">
@@ -2493,11 +2710,17 @@ const handleFixMissingCovers = async () => {
 
           {!readerBook && !pdfReaderBook && !standaloneAudioBook && (
             <nav className="fixed left-1/2 -translate-x-1/2 safe-bottom-dock z-40 w-[calc(100%-2rem)] max-w-md frosted-dock rounded-full p-1.5 flex items-center justify-between gap-1">
-              {[{ id: 'library', label: 'Library', icon: 'Library' }, { id: 'prompts', label: 'Prompts', icon: 'Sparkles' }, { id: 'journal', label: 'Journal', icon: 'Feather' }, { id: 'more', label: 'More', icon: 'Settings' }].map((tab) => {
+              {[
+                { id: 'library', label: 'Library', icon: 'Library' },
+                { id: 'cart', label: 'Cart', icon: 'ShoppingBag' },
+                { id: 'prompts', label: 'Prompts', icon: 'Sparkles' },
+                { id: 'journal', label: 'Journal', icon: 'Feather' },
+                { id: 'more', label: 'More', icon: 'Settings' },
+              ].map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
-                  <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={`flex-1 py-2 px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer transition-all ${isActive ? 'pill-active text-white' : 'theme-text-muted hover:text-white'}`}>
-                    <Icon name={tab.icon} size={16} /><span>{tab.label}</span>
+                  <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={`flex-1 py-2 px-2 rounded-full flex items-center justify-center gap-1 text-[11px] font-bold cursor-pointer transition-all ${isActive ? 'pill-active text-white' : 'theme-text-muted hover:text-white'}`}>
+                    <Icon name={tab.icon} size={15} /><span>{tab.label}</span>
                   </button>
                 );
               })}
