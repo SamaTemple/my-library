@@ -31,7 +31,7 @@ const TBR_CART_STORAGE_KEY = 'my_library_v2_tbr_cart';
 function App() {
       const [books, setBooks] = useState(() => readStorage(STORAGE_KEYS.BOOKS, []));
       const [tbrCartIds, setTbrCartIds] = useState(() => readStorage(TBR_CART_STORAGE_KEY, []));
-      const [cartFinish, setCartFinish] = useState('green');
+      const [cartFinish, setCartFinish] = useState('theme');
       const [availableTags, setAvailableTags] = useState(() => readStorage(STORAGE_KEYS.TAGS, DEFAULT_TAGS));
       const [journalEntries, setJournalEntries] = useState(() => readStorage(STORAGE_KEYS.JOURNAL, []));
       const [promptHistory, setPromptHistory] = useState(() => readStorage(STORAGE_KEYS.PROMPTS, []));
@@ -170,6 +170,46 @@ function App() {
           default: return { bg: '#2a101d', text: '#fdf2f8', bar: '#331323' };
         }
       }, [theme]);
+  const cartPalette = useMemo(() => {
+  if (cartFinish === 'green') {
+    return {
+      frameBg: '#132820',
+      frameBorder: 'rgba(167, 243, 208, 0.2)',
+      rail: '#255a45',
+      trayBg: '#1f4d3b',
+      trayLip: '#143327',
+      label: '#a7f3d0',
+      count: 'rgba(236, 253, 245, 0.7)',
+      empty: 'rgba(236, 253, 245, 0.65)',
+      title: '#ecfdf5',
+    };
+  }
+  if (cartFinish === 'white') {
+    return {
+      frameBg: '#eceef0',
+      frameBorder: 'rgba(24, 24, 27, 0.14)',
+      rail: '#cfd4da',
+      trayBg: '#ffffff',
+      trayLip: '#d4d4d8',
+      label: '#3f3f46',
+      count: '#71717a',
+      empty: '#71717a',
+      title: '#18181b',
+    };
+  }
+  // 'theme' — matches active library theme (var(--bg-primary), var(--bg-card), var(--border-soft))
+  return {
+    frameBg: 'var(--bg-primary)',
+    frameBorder: 'var(--border-soft)',
+    rail: 'var(--border-soft)',
+    trayBg: 'var(--bg-card)',
+    trayLip: 'rgba(0, 0, 0, 0.35)',
+    label: 'var(--text-muted)',
+    count: 'var(--text-muted)',
+    empty: 'var(--text-muted)',
+    title: 'var(--text-main)',
+  };
+}, [cartFinish]);
 
       useEffect(() => {
         if (!isGoalTimerRunning) return;
@@ -1291,6 +1331,167 @@ function App() {
         setPdfReaderBook(null);
         setPdfDocObj(null);
       };
+  {activeTab === 'cart' && (
+  <div className="px-4 space-y-5" style={{ paddingTop: 'calc(1.5rem + env(safe-area-inset-top, 0px))' }}>
+    <header className="flex items-start justify-between gap-2">
+      <div>
+        <h1 className="font-serif text-3xl font-bold text-white">TBR Cart</h1>
+        <p className="text-sm theme-text-muted mt-0.5">{tbrCartBooks.length} books queued across 3 tiers</p>
+      </div>
+      <div className="inline-flex rounded-full bg-white/10 p-1 border border-white/15">
+        <button
+          type="button"
+          onClick={() => setCartFinish('theme')}
+          className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+            cartFinish === 'theme' ? 'pill-active text-white' : 'theme-text-muted'
+          }`}
+        >
+          Theme
+        </button>
+        <button
+          type="button"
+          onClick={() => setCartFinish('green')}
+          className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition inline-flex items-center gap-1 ${
+            cartFinish === 'green' ? 'bg-[#1f4d3b] text-white' : 'theme-text-muted'
+          }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-[#2f6f55]" />
+          <span>Forest</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setCartFinish('white')}
+          className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition inline-flex items-center gap-1 ${
+            cartFinish === 'white' ? 'bg-zinc-100 text-zinc-900' : 'theme-text-muted'
+          }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-white border border-zinc-400" />
+          <span>White</span>
+        </button>
+      </div>
+    </header>
+
+    <div className="pt-3 pb-2">
+      {/* Curved tubular top handle */}
+      <div className="mx-6 h-3 rounded-t-2xl border-t-4 border-x-4" style={{ borderColor: cartPalette.rail }} />
+
+      <div
+        className="relative rounded-3xl px-3.5 py-5 space-y-6 border shadow-2xl overflow-hidden"
+        style={{
+          backgroundColor: cartPalette.frameBg,
+          borderColor: cartPalette.frameBorder,
+        }}
+      >
+        {/* Twin upright side posts */}
+        <div
+          className="pointer-events-none absolute top-0 bottom-0 left-2 w-1.5 rounded-full opacity-80"
+          style={{ backgroundColor: cartPalette.rail }}
+        />
+        <div
+          className="pointer-events-none absolute top-0 bottom-0 right-2 w-1.5 rounded-full opacity-80"
+          style={{ backgroundColor: cartPalette.rail }}
+        />
+
+        {[
+          { label: 'Top Tier', books: cartTiers[0] },
+          { label: 'Middle Tier', books: cartTiers[1] },
+          { label: 'Bottom Tier', books: cartTiers[2] },
+        ].map((tier) => (
+          <div key={tier.label} className="relative z-10 space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span
+                className="text-[10px] font-bold uppercase tracking-wider"
+                style={{ color: cartPalette.label }}
+              >
+                {tier.label}
+              </span>
+              <span
+                className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-black/20"
+                style={{ color: cartPalette.count }}
+              >
+                {tier.books.length}
+              </span>
+            </div>
+
+            <div
+              className="rounded-2xl px-3 pt-3 pb-2 border-b-4 shadow-inner min-h-[126px]"
+              style={{
+                backgroundColor: cartPalette.trayBg,
+                borderColor: cartPalette.trayLip,
+              }}
+            >
+              {tier.books.length === 0 ? (
+                <div
+                  className="h-[96px] flex items-center justify-center text-xs italic opacity-75"
+                  style={{ color: cartPalette.empty }}
+                >
+                  Empty tray
+                </div>
+              ) : (
+                <div className="flex items-end gap-2.5 overflow-x-auto pb-1">
+                  {tier.books.map((bk) => (
+                    <div key={bk.id} className="flex-shrink-0 w-[76px] flex flex-col items-center gap-1 group">
+                      <div className="relative">
+                        <BookCover
+                          book={bk}
+                          isShelf
+                          className="w-[72px] h-[106px]"
+                          onClick={() => {
+                            setSelectedBook(bk);
+                            setShowCoverPicker(false);
+                            setIsBookTimerRunning(false);
+                            setBookTimerSeconds(0);
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeBookFromCart(bk.id)}
+                          aria-label={`Remove ${bk.title} from TBR Cart`}
+                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/80 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer hover:bg-rose-600"
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <span
+                        className="text-[10px] font-semibold truncate w-full text-center"
+                        style={{ color: cartPalette.title }}
+                      >
+                        {bk.title}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Caster wheels */}
+      <div className="flex items-center justify-between px-8 -mt-0.5">
+        {[0, 1].map((wheel) => (
+          <div key={wheel} className="flex flex-col items-center">
+            <div className="w-3 h-1.5 rounded-b" style={{ backgroundColor: cartPalette.rail }} />
+            <div className="w-4 h-4 rounded-full border-2 bg-zinc-900" style={{ borderColor: cartPalette.rail }} />
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {tbrCartBooks.length === 0 && (
+      <div className="text-center space-y-2 py-2">
+        <p className="text-xs theme-text-muted">Your TBR Cart is empty.</p>
+        <button
+          type="button"
+          onClick={() => setActiveTab('library')}
+          className="px-4 py-2 rounded-full pill-active text-white text-xs font-bold cursor-pointer"
+        >
+          Browse Library to Move Books
+        </button>
+      </div>
+    )}
+  </div>
+)}
 
       useEffect(() => {
         if (!pdfDocObj || !pdfCanvasRef.current || !pdfReaderBook) return;
