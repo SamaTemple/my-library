@@ -125,13 +125,13 @@ function App() {
       const [isBookTimerRunning, setIsBookTimerRunning] = useState(false);
       const [readerBook, setReaderBook] = useState(null);
       const [isVoiceScanning, setIsVoiceScanning] = useState(false);
-      const [coverSearchQuery, setCoverSearchQuery] = useState('');
-      const [coverSearchResults, setCoverSearchResults] = useState([]);
-      const [isSearchingCovers, setIsSearchingCovers] = useState(false);
+      const [isUploadingAltCover, setIsUploadingAltCover] = useState(false);
       const [showCoverPicker, setShowCoverPicker] = useState(false);
       const [isFixingCovers, setIsFixingCovers] = useState(false);
 
       const fileInputRef = useRef(null);
+      const altCoverInputRef = useRef(null);
+      const altCoverTargetBookIdRef = useRef(null);
       const jsonImportInputRef = useRef(null);
       const epubAttachBookIdRef = useRef(null);
       const audioFileInputRef = useRef(null);
@@ -423,56 +423,50 @@ function App() {
         );
       };
 
-      const handleSearchAlternateCovers = async (e) => {
-        e?.preventDefault();
-        if (!selectedBook) return;
-        const q = (coverSearchQuery || `${selectedBook.title} ${selectedBook.author}`).trim();
-        if (!q) return;
-        setIsSearchingCovers(true);
+      const handleUploadAlternateCover = async (e) => {
+        const inputEl = e.target;
+        const file = inputEl.files?.[0];
+        const bookId = altCoverTargetBookIdRef.current || selectedBook?.id;
+        if (!file || !bookId) return;
+        setIsUploadingAltCover(true);
         try {
-          const res = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=12`);
-          const data = await res.json();
-          const covers = [];
-          const seen = new Set();
-          (data.docs || []).forEach((d) => {
-            const ids = [d.cover_i, ...(d.editions?.docs?.map((ed) => ed.cover_i) || [])].filter(Boolean);
-            ids.forEach((cid) => {
-              const url = `https://covers.openlibrary.org/b/id/${cid}-L.jpg`;
-              if (!seen.has(url)) {
-                seen.add(url);
-                covers.push({ url, label: d.title || 'Edition' });
-              }
-            });
-          });
-          setCoverSearchResults(covers.slice(0, 12));
-          if (covers.length === 0) showToast('No alternate covers found — try adding "deluxe" or author');
+          if (typeof saveMediaBlob === 'function') {
+            await saveMediaBlob('covers', bookId, file);
+          }
+          const marker = `idb-cover:${bookId}:${Date.now()}`;
+          setBooks((prev) =>
+            prev.map((b) => {
+              if (b.id !== bookId) return b;
+              const existingAlts = Array.isArray(b.altCovers) ? b.altCovers : [];
+              const prevToken = b.hasCoverBlob ? `idb-cover:${bookId}` : b.coverUrl;
+              const nextAlts = [...new Set([prevToken, marker, ...existingAlts].filter(Boolean))];
+              const updated = { ...b, coverUrl: '', hasCoverBlob: true, altCovers: nextAlts };
+              if (selectedBook?.id === bookId) setSelectedBook(updated);
+              return updated;
+            })
+          );
+          logActivity('Uploaded alternative cover');
+          showToast('Alternative cover updated!');
         } catch {
-          showToast('Cover search failed');
+          showToast('Could not upload cover');
         } finally {
-          setIsSearchingCovers(false);
+          setIsUploadingAltCover(false);
+          altCoverTargetBookIdRef.current = null;
+          inputEl.value = '';
         }
-      };
-
-      const handleApplyAlternateCover = (bookId, url) => {
-        setBooks((prev) =>
-          prev.map((b) => {
-            if (b.id !== bookId) return b;
-            const existingAlts = Array.isArray(b.altCovers) ? b.altCovers : [];
-            const nextAlts = [...new Set([b.coverUrl, url, ...existingAlts].filter(Boolean))];
-            const updated = { ...b, coverUrl: url, altCovers: nextAlts };
-            if (selectedBook?.id === bookId) setSelectedBook(updated);
-            return updated;
-          })
-        );
-        showToast('Cover updated!');
       };
 
       const handleCycleBookCover = (book) => {
         const alts = (book.altCovers || []).filter(Boolean);
         if (alts.length < 2) return;
-        const idx = alts.indexOf(book.coverUrl);
+        const currentToken = book.hasCoverBlob ? `idb-cover:${book.id}` : book.coverUrl;
+        const idx = alts.indexOf(currentToken);
         const nextUrl = alts[(idx + 1) % alts.length];
-        handleUpdateBookField(book.id, { coverUrl: nextUrl });
+        if (String(nextUrl).startsWith('idb-cover:')) {
+          handleUpdateBookField(book.id, { coverUrl: '', hasCoverBlob: true });
+        } else {
+          handleUpdateBookField(book.id, { coverUrl: nextUrl });
+        }
         showToast(`Switched cover (${((idx + 1) % alts.length) + 1}/${alts.length})`);
       };
 const handleFixMissingCovers = async () => {
@@ -761,7 +755,6 @@ const handleFixMissingCovers = async () => {
           let coverUrl = '';
           let hasCoverBlob = false;
 
-          // iPhone-safe EPUB metadata & cover extraction: guarded by size & released before setBooks
           if (window.ePub && file.size <= MAX_EPUB_META_BYTES) {
             let tempBook = null;
             try {
@@ -1435,6 +1428,7 @@ const handleFixMissingCovers = async () => {
         <div className="min-h-screen pb-28 max-w-lg mx-auto relative">
 
           <input ref={fileInputRef} type="file" accept=".epub,.pdf,application/epub+zip,application/pdf,*/*" onChange={handleImportEpub} className="hidden" />
+          <input ref={altCoverInputRef} type="file" accept="image/*" onChange={handleUploadAlternateCover} className="hidden" />
           <input ref={jsonImportInputRef} type="file" accept="application/json" onChange={handleImportJson} className="hidden" />
           <input ref={audioFileInputRef} type="file" accept="audio/*,.mp3,.m4a,.m4b,.mpeg,.mpg,.wav,.ogg" onChange={handleAttachAudiobook} className="hidden" />
           <input ref={standaloneAudioImportRef} type="file" accept="audio/*,.mp3,.m4a,.m4b,.mpeg,.mpg,.wav,.ogg" onChange={handleImportStandaloneAudiobook} className="hidden" />
@@ -1867,6 +1861,13 @@ const handleFixMissingCovers = async () => {
                   <button type="button" onClick={() => { setIsBookTimerRunning(false); setSelectedBook(null); }} className="p-1.5 rounded-full bg-white/10 text-[#f9a8d4] cursor-pointer"><Icon name="X" size={16} /></button>
                 </div>
 
+                {selectedBook.summary && (
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[#f9a8d4]">Summary</label>
+                    <p className="text-xs text-[#fce7f3]/90 leading-relaxed whitespace-pre-wrap">{selectedBook.summary}</p>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-2">
                   <select value={selectedBook.status || 'up-next'} onChange={(e) => handleUpdateBookField(selectedBook.id, { status: e.target.value })} className="px-3 py-1.5 rounded-xl bg-[#2a101d] border border-[#f9a8d4]/25 text-xs text-white">
                     <option value="up-next">Up Next</option>
@@ -1894,7 +1895,7 @@ const handleFixMissingCovers = async () => {
 
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => { setShowCoverPicker((v) => !v); if (!coverSearchQuery) setCoverSearchQuery(`${selectedBook.title} ${selectedBook.author}`); }} className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold cursor-pointer">
+                    <button type="button" onClick={() => setShowCoverPicker((v) => !v)} className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold cursor-pointer">
                       {showCoverPicker ? 'Hide Covers' : 'Change Cover'}
                     </button>
                     {(selectedBook.altCovers || []).length > 1 && (
@@ -1904,20 +1905,15 @@ const handleFixMissingCovers = async () => {
                     )}
                   </div>
                   {showCoverPicker && (
-                    <div className="bg-[#2a101d]/80 border border-[#f9a8d4]/20 rounded-2xl p-3 space-y-2">
-                      <form onSubmit={handleSearchAlternateCovers} className="flex gap-1.5">
-                        <input type="text" value={coverSearchQuery} onChange={(e) => setCoverSearchQuery(e.target.value)} placeholder="Special edition, deluxe, FairyLoot..." className="flex-1 px-2.5 py-1.5 rounded-xl bg-white/10 text-xs text-white focus:outline-none" />
-                        <button type="submit" disabled={isSearchingCovers} className="px-3 py-1.5 rounded-xl pill-active text-[11px] font-bold text-white cursor-pointer">{isSearchingCovers ? '...' : 'Find'}</button>
-                      </form>
-                      {coverSearchResults.length > 0 && (
-                        <div className="grid grid-cols-4 gap-2 max-h-40 overflow-y-auto pt-1">
-                          {coverSearchResults.map((c, idx) => (
-                            <button key={idx} type="button" onClick={() => handleApplyAlternateCover(selectedBook.id, c.url)} className="rounded-md overflow-hidden border border-white/15 hover:border-[#f472b6] cursor-pointer aspect-[2/3]">
-                              <img src={c.url} alt={c.label} className="w-full h-full object-cover" />
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                    <div className="bg-[#2a101d]/80 border border-[#f9a8d4]/20 rounded-2xl p-3">
+                      <button
+                        type="button"
+                        disabled={isUploadingAltCover}
+                        onClick={() => { altCoverTargetBookIdRef.current = selectedBook.id; altCoverInputRef.current?.click(); }}
+                        className="w-full py-2.5 rounded-xl pill-active text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {isUploadingAltCover ? 'Uploading Cover...' : 'Upload Alternative Cover'}
+                      </button>
                     </div>
                   )}
                 </div>
