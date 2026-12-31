@@ -25,6 +25,7 @@ const Icon = window.Icon;
 const PdfReader = window.PdfReader;
 const ReaderAvatarMascot = window.ReaderAvatarMascot;
 const BookCover = window.BookCover;
+const BookSpine = window.BookSpine;
 
 const TBR_CART_STORAGE_KEY = 'my_library_v2_tbr_cart';
 
@@ -1668,52 +1669,17 @@ function App() {
                               const emblemChar = (bk.genre || bk.title || '✦').trim().charAt(0).toUpperCase();
                               return (
                                 <div key={bk.id} className="relative flex-shrink-0 group" style={{ width: `${spineWidth}px` }}>
-                                  <button
-                                    type="button"
+                                  <BookSpine
+                                    book={bk}
+                                    spineHeight={spineHeight}
+                                    spineWidth={spineWidth}
                                     onClick={() => {
                                       setSelectedBook(bk);
                                       setShowCoverPicker(false);
                                       setIsBookTimerRunning(false);
                                       setBookTimerSeconds(0);
                                     }}
-                                    title={`${bk.title} — ${bk.author}`}
-                                    className="w-full rounded-t-[3px] rounded-b-[2px] border-x border-t border-white/25 shadow-lg flex flex-col items-center justify-between py-1.5 px-0.5 cursor-pointer transition-transform active:translate-y-0.5 overflow-hidden"
-                                    style={{
-                                      height: `${spineHeight}px`,
-                                      backgroundColor: spineColor,
-                                      backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.05) 32%, rgba(0,0,0,0.38) 100%)',
-                                    }}
-                                  >
-                                    {/* Top publisher band + ornament */}
-                                    <div className="w-full flex flex-col items-center gap-0.5 flex-shrink-0">
-                                      <span className="w-full h-[2px] bg-white/40 rounded-full" />
-                                      <span className="text-[7px] font-bold text-[#f9a8d4] leading-none">✦</span>
-                                    </div>
-
-                                    {/* Vertical title & author spine typography */}
-                                    <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1 overflow-hidden">
-                                      <span
-                                        className="font-serif text-[9.5px] font-bold tracking-tight text-white drop-shadow leading-none whitespace-nowrap overflow-hidden text-ellipsis max-h-[78px]"
-                                        style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}
-                                      >
-                                        {bk.title}
-                                      </span>
-                                      <span
-                                        className="text-[7px] uppercase tracking-wider text-white/75 leading-none whitespace-nowrap overflow-hidden text-ellipsis max-h-[34px]"
-                                        style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}
-                                      >
-                                        {bk.author}
-                                      </span>
-                                    </div>
-
-                                    {/* Bottom emblem band */}
-                                    <div className="w-full flex flex-col items-center gap-0.5 flex-shrink-0">
-                                      <span className="w-3.5 h-3.5 rounded-full bg-black/35 border border-white/25 text-[7px] font-bold text-[#f9a8d4] flex items-center justify-center leading-none">
-                                        {emblemChar}
-                                      </span>
-                                      <span className="w-full h-[2px] bg-black/40 rounded-full" />
-                                    </div>
-                                  </button>
+                                  />
                                   <button
                                     type="button"
                                     onClick={(e) => { e.stopPropagation(); removeBookFromCart(bk.id); }}
